@@ -11,7 +11,7 @@ import { Holder } from './markdown/holder';
 import { convertMd } from "./markdown/markdown-pdf";
 import type { ExportStyle } from "./markdown/exportTheme";
 import { Global, i18n } from "@/common/global";
-import { toggleEditor } from "@/common/reopenEditor";
+import { switchMarkdownEditor } from "./markdown/switchEditor";
 
 export type ExportType = 'pdf' | 'html' | 'docx';
 
@@ -275,8 +275,8 @@ export class MarkdownService {
         }
     }
 
-    public switchEditor(uri: vscode.Uri) {
-        return toggleEditor(uri, 'cweijan.markdownViewer');
+    public switchEditor(uri?: vscode.Uri) {
+        return switchMarkdownEditor(uri);
     }
 
 }

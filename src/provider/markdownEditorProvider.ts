@@ -1,4 +1,3 @@
-import { reopenInPlace } from '@/common/reopenEditor';
 import { adjustImgPath, getWorkspacePath } from '@/common/fileUtil';
 import { isAbsolute, parse, resolve } from 'path';
 import * as vscode from 'vscode';
@@ -15,6 +14,7 @@ import { buildAIOutputLanguageInstruction } from '@/service/ai/aiOutputLanguage'
 import {
     broadcastToMarkdownWebviews,
     consumePendingBlockScroll,
+    markdownUriKey,
     registerMarkdownWebview,
     unregisterMarkdownWebview,
 } from '@/service/markdown/blockScroll';
@@ -25,6 +25,7 @@ import { openLinkedFile } from '@/service/markdown/linkedFile';
 import { escapePreviewAttribute, renderInstantPreview } from '@/service/markdown/instantPreview';
 import { openWebLink } from '@/common/openWebLink';
 import { registerGitDiff } from '@/service/markdown/gitDiff';
+import { registerMarkdownFlush, switchMarkdownEditor, unregisterMarkdownFlush } from '@/service/markdown/switchEditor';
 
 function getRuntimePlatform(): string {
     if (typeof process !== 'undefined' && process.platform) {
@@ -192,9 +193,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             // re-parsing on every keystroke (ANTLR token recognition errors in console).
             documentSyncTimer = setTimeout(() => void flushDocumentSync(), 400);
         };
+        const flushKey = markdownUriKey(uri);
+        registerMarkdownFlush(flushKey, flushDocumentSync);
         const config = vscode.workspace.getConfiguration("vscode-office");
         registerMarkdownWebview(uri, handler);
         handler.panel.onDidDispose(() => {
+            unregisterMarkdownFlush(flushKey);
             void flushDocumentSync();
             unregisterMarkdownWebview(uri);
         });
@@ -288,12 +292,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
                 handler.emit('insertImageMarkdown', imageMarkdown);
             }
         }).on("editInVSCode", async (full: boolean) => {
-            await flushDocumentSync();
             if (full) {
-                await reopenInPlace(uri, "default");
-            } else {
-                vscode.commands.executeCommand('vscode.openWith', uri, "default", vscode.ViewColumn.Beside);
+                await switchMarkdownEditor(uri);
+                return;
             }
+            await flushDocumentSync();
+            vscode.commands.executeCommand('vscode.openWith', uri, "default", vscode.ViewColumn.Beside);
         }).on("showInFolder", () => {
             if (vscode.env.uiKind !== vscode.UIKind.Web) {
                 vscode.commands.executeCommand('revealFileInOS', uri);

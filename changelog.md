@@ -1,5 +1,11 @@
 # Change log
 
+# 4.3.6 2026-12-01
+
+Markdown Editor:
+
+- Switch to the built-in Markdown editor and back in the same tab. The last typed text is written into the document before the switch.
+
 # 4.3.5 2026-12-01
 
 Security:

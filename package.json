@@ -2,7 +2,7 @@
 	"name": "vscode-office",
 	"displayName": "Office Viewer",
 	"description": "View word, excel, powerpoint files and using WYSIWYG editor for markdown.",
-	"version": "4.3.5",
+	"version": "4.3.6",
 	"publisher": "cweijan",
 	"icon": "image/logo.png",
 	"engines": {
@@ -286,7 +286,7 @@
 				"command": "office.markdown.switch",
 				"key": "ctrl+alt+e",
 				"mac": "ctrl+cmd+e",
-				"when": "editorTextFocus && editorLangId == markdown"
+				"when": "(editorTextFocus && editorLangId == markdown) || markdownEditorActive"
 			},
 			{
 				"command": "vscode-office.request",
@@ -968,7 +968,7 @@
 		"lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
 		"build": "vite build --mode=production",
 		"postinstall": "node scripts/patch-docx-icns.mjs",
-		"test": "node --test test/spreadsheet/roundtrip.test.mjs test/archive/extractTarget.test.mjs test/markdown/documentSync.test.mjs test/markdown/historySchedule.test.mjs test/markdown/instantPreview.test.mjs test/markdown/guardLute.test.mjs test/markdown/gitDiff.test.mjs",
+		"test": "node --test test/spreadsheet/roundtrip.test.mjs test/archive/extractTarget.test.mjs test/markdown/documentSync.test.mjs test/markdown/historySchedule.test.mjs test/markdown/instantPreview.test.mjs test/markdown/guardLute.test.mjs test/markdown/gitDiff.test.mjs test/markdown/switchTarget.test.mjs",
 		"package": "vsce package --no-dependencies",
 		"publish": "vsce publish --no-dependencies && ovsx publish --no-dependencies",
 		"vscode:prepublish": "npm run build"
