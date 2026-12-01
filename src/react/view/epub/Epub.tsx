@@ -588,7 +588,7 @@ export default function Epub() {
                                         ) : null}
                                         {meta.author ? <div className="author">{meta.author}</div> : null}
                                         {meta.description ? (
-                                            <div className="description" dangerouslySetInnerHTML={{ __html: meta.description }} />
+                                            <div className="description">{meta.description.replace(/<[^>]*>/g, '')}</div>
                                         ) : null}
                                     </>
                                 ) : null}

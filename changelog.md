@@ -1,5 +1,15 @@
 # Change log
 
+# 4.3.5 2026-12-01
+
+Security:
+
+- Previewing an HTML file no longer lets that file overwrite itself.
+- The first launch no longer deletes the editor's WebStorage folder.
+- The extension loads when a file is opened or a command is run, not at every window start.
+- SheetJS, file-type, KaTeX, Mermaid, and the other libraries reported by `npm audit` are on fixed versions. The Word export stops when an ICNS entry has no length.
+- The Markdown editor uses KaTeX 0.19.1, with the matching stylesheet and fonts.
+
 # 4.3.4 2026-11-26
 
 Markdown Editor:

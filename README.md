@@ -2,6 +2,20 @@
 
 English | [简体中文](README-CN.md) | [繁體中文](README-TW.md)
 
+This is the [sylecium fork](https://github.com/sylecium/vscode-office) of [cweijan/vscode-office](https://github.com/cweijan/vscode-office). It keeps the publisher id `cweijan`, so an update from the marketplace can replace a local install. Disable automatic updates for Office Viewer when you install this build.
+
+## What this fork changes
+
+Since 4.3.0, on top of the upstream viewer:
+
+- The Markdown editor opens faster, shows a preview while it loads, and highlights a Git diff by paragraph, list item, table row, or code block.
+- An opened document cannot run scripts. HTML preview does not write the file. Archive extraction cannot leave the destination folder.
+- Saving a spreadsheet keeps merged-cell text and cell notes.
+- The extension starts when you open a file or run a command, not with every window.
+- The libraries named by `npm audit` are on fixed versions, including SheetJS 0.20.3 and KaTeX 0.19.1 in the editor.
+
+The detail is in [changelog.md](changelog.md).
+
 ## Introduction
 
 This extension lets you preview and edit common office and design files directly in VS Code.
@@ -78,7 +92,7 @@ Database Client for Visual Studio Code, supporting the management of **MySQL/Mar
 ### Getting started
 
 ```bash
-git clone https://github.com/cweijan/vscode-office.git
+git clone https://github.com/sylecium/vscode-office.git
 cd vscode-office
 npm install
 ```

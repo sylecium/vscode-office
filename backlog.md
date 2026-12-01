@@ -2,18 +2,9 @@
 
 État au 25 novembre 2026. Ce fichier est exclu du paquet de l'extension (`.vscodeignore`).
 
-## Dépendances : 7 vulnérabilités en production
+## Dépendances
 
-Mesure : `npm audit --omit=dev` (2 hautes, 1 modérée, 4 faibles). Ne pas lancer `npm audit fix --force`.
-
-| Paquet | Gravité | Blocage | Piste |
-|---|---|---|---|
-| `xlsx` 0.18.5 | haute | aucun correctif sur npm | version corrigée sur le site de SheetJS (hors registre npm, à valider avant téléchargement), ou remplacer la bibliothèque |
-| `image-size` | haute | copie intégrée dans le fichier livré par `vscode-html-to-docx` | attendre une nouvelle version de cette bibliothèque, ou la remplacer |
-| `file-type` 19.6.0 | modérée | la version corrigée demande Node 22, alors que `engines.vscode` autorise des éditeurs plus anciens | relever `engines.vscode`, puis mettre à jour |
-| `katex` 0.16.47 | faible | la version corrigée change les classes CSS des formules : la mise en forme des exports casse | mettre à jour en même temps le CSS, les polices et le JS de `vditor/src/js/katex`, ainsi que l'URL `katex@0.16.2` de `src/service/markdown/markdown-pdf.js`, puis retester les exports |
-| `mermaid` | faible | signalé à cause de `katex` ; la version 12.3.0 demande Node 22.12 | suivre `katex` |
-| `fast-xml-parser`, `@mind-elixir/import-xmind` | faible | `import-xmind` embarque son propre parseur | attendre une nouvelle version de `import-xmind` |
+`npm audit` est vide en 4.3.5. `@mind-elixir/import-xmind` 1.0.8 compile encore son propre parseur XML. L'import XMind l'appelle avec `stopNodes` vide, donc le chemin de l'avis ne part pas. Aucune version publiée ne remplace cette copie.
 
 ## Décisions à prendre
 

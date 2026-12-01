@@ -2,6 +2,11 @@ import { lstatSync } from 'fs';
 import { basename, isAbsolute, join, parse, relative, resolve, sep } from 'path';
 import { commands, Uri } from 'vscode';
 
+export function formatModifyTime(date: Date): string {
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 export function resolveContainedPath(baseDir: string, entryPath: string): string {
     const base = resolve(baseDir);
     const target = resolve(base, entryPath.replace(/\\/g, '/'));

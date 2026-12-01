@@ -38,10 +38,20 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 			localResourceRoots: [...getExtensionResourceRoots(this.context), folderPath],
 		};
 
+		const suffix = getFileSuffix(uri.fsPath);
+		// The file is the whole webview document, so it must not receive the save channel.
+		if (suffix === '.htm' || suffix === '.html' || suffix === '.xhtml') {
+			if (isVirtualUri(uri)) {
+				void this.loadVirtualHtml(webviewPanel, uri, folderPath);
+			} else {
+				void this.loadWorkspaceHtml(webviewPanel, uri, folderPath);
+			}
+			return;
+		}
+
 		const handler = Handler.bind(webviewPanel, uri);
 
 		let route: string;
-		const suffix = getFileSuffix(uri.fsPath);
 		const isSvg = /\.svg$/i.test(suffix);
 		handleCommonEvent(uri, handler, isSvg ? { skipOpen: true } : undefined);
 		if (isSvg) {
@@ -92,15 +102,6 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				break;
 			case '.parquet':
 				route = 'parquet';
-				break;
-			case '.htm':
-			case '.html':
-			case '.xhtml':
-				if (isVirtualUri(uri)) {
-					void this.loadVirtualHtml(webviewPanel, uri, folderPath);
-				} else {
-					void this.loadWorkspaceHtml(webviewPanel, uri, folderPath);
-				}
 				break;
 			default:
 				if (route) break;

@@ -25,7 +25,7 @@ await build({
         },
     }],
 });
-const { planExtractTarget } = createRequire(import.meta.url)(outfile);
+const { formatModifyTime, planExtractTarget, resolveContainedPath } = createRequire(import.meta.url)(outfile);
 const archive = join(dir, 'data.tar.gz');
 
 test('a single item with a free name goes next to the archive', () => {
@@ -35,6 +35,15 @@ test('a single item with a free name goes next to the archive', () => {
 test('a single item that already exists goes into a new folder', () => {
     writeFileSync(join(dir, 'report.txt'), 'keep');
     assert.deepEqual(planExtractTarget(archive, ['report.txt']), { targetDir: join(dir, 'data'), createSubfolder: true });
+});
+
+test('an entry path cannot leave the destination', () => {
+    assert.throws(() => resolveContainedPath(dir, '../x'));
+    assert.throws(() => resolveContainedPath(dir, '/tmp/x'));
+});
+
+test('formatModifyTime uses the local calendar fields', () => {
+    assert.equal(formatModifyTime(new Date(2024, 0, 2, 3, 4, 5)), '2024-01-02 03:04:05');
 });
 
 test('an existing destination folder is not reused', () => {
