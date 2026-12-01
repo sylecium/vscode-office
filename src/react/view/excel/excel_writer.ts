@@ -60,7 +60,10 @@ function setCellValue(cell: ExcelJS.Cell, cellData: CellData) {
         return;
     }
     if (text.startsWith('=')) {
-        cell.value = { formula: text.slice(1) };
+        const formula = text.slice(1);
+        const keepResult = source?.formula && source.text === text
+            && (typeof source.value === 'number' || typeof source.value === 'string' || typeof source.value === 'boolean');
+        cell.value = keepResult ? { formula, result: source.value as number | string | boolean } : { formula };
         return;
     }
     if (isNumberText(text)) {
@@ -251,14 +254,15 @@ function dataToSheetJs(xws: SheetData) {
     return ws;
 }
 
-/** CSV and TSV store the grid text as it is. */
-function dataToDelimitedText(xws: SheetData, delimiter: string) {
+/** CSV and TSV store the grid text as it is, with the line ending the file already used. */
+function dataToDelimitedText(xws: SheetData, delimiter: string, lineEnding = '\n', trailingNewline = false) {
     const aoa: string[][] = [];
     forEachCell(xws, (ri, ci, cellData) => {
         (aoa[ri] ??= [])[ci] = cellData.text;
     });
     const rows = Array.from(aoa, (row) => row ?? []);
-    return XLSX.utils.sheet_to_csv(XLSX.utils.aoa_to_sheet(rows), { FS: delimiter });
+    const text = XLSX.utils.sheet_to_csv(XLSX.utils.aoa_to_sheet(rows), { FS: delimiter, RS: lineEnding });
+    return trailingNewline && text ? `${text}${lineEnding}` : text;
 }
 
 function exportWithSheetJs(sheets: SheetData[], bookType: XLSX.BookType) {
@@ -276,6 +280,8 @@ export async function exportSaveAs(
     targetExt: string,
     csvEncoding: CsvEncoding = 'utf8',
     csvDelimiter: string = ',',
+    csvLineEnding = '\n',
+    csvTrailingNewline = false,
 ): Promise<boolean> {
     const ext = targetExt.replace('.', '').toLowerCase();
     const sheets = spreadSheet.getData();
@@ -295,7 +301,7 @@ export async function exportSaveAs(
     }
     if (ext === 'csv' || ext === 'tsv') {
         const fs = ext === 'tsv' ? '\t' : csvDelimiter;
-        const csvContent = dataToDelimitedText(sheets[0], fs);
+        const csvContent = dataToDelimitedText(sheets[0], fs, csvLineEnding, csvTrailingNewline);
         const { bytes, fallback } = encodeCsvText(csvContent, csvEncoding);
         handler.emit('saveAs', { content: [...bytes], ext });
         return fallback;
@@ -309,6 +315,8 @@ export async function export_xlsx(
     csvEncoding: CsvEncoding = 'utf8',
     options?: ExportOptions,
     csvDelimiter: string = ',',
+    csvLineEnding = '\n',
+    csvTrailingNewline = false,
 ): Promise<boolean> {
     const ext = extName.replace('.', '').toLowerCase();
     const sheets = spreadSheet.getData();
@@ -323,7 +331,7 @@ export async function export_xlsx(
     }
     if (ext === 'csv' || ext === 'tsv') {
         const fs = ext === 'tsv' ? '\t' : csvDelimiter;
-        const csvContent = dataToDelimitedText(sheets[0], fs);
+        const csvContent = dataToDelimitedText(sheets[0], fs, csvLineEnding, csvTrailingNewline);
         const { bytes, fallback } = encodeCsvText(csvContent, csvEncoding);
         handler.emit('save', [...bytes]);
         return fallback;

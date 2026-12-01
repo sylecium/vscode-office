@@ -4,6 +4,7 @@ const normalizeMarkdown = (content: string) => content.replace(/\r/g, '');
 export class MarkdownDocumentSync {
     private queue: Promise<unknown> = Promise.resolve();
     private writingContent: string | undefined;
+    private pendingWrites = 0;
 
     constructor(private readonly write: (content: string) => PromiseLike<boolean>) {}
 
@@ -11,14 +12,21 @@ export class MarkdownDocumentSync {
         return this.writingContent !== undefined && this.writingContent === normalizeMarkdown(content);
     }
 
+    /** True from the moment a write is queued until it finishes, including the gap before it starts. */
+    isWriting(): boolean {
+        return this.pendingWrites > 0;
+    }
+
     update(content: string): Promise<boolean> {
         const normalized = normalizeMarkdown(content);
+        this.pendingWrites += 1;
         const operation = this.queue.then(async () => {
             this.writingContent = normalized;
             try {
                 return await this.write(normalized);
             } finally {
                 this.writingContent = undefined;
+                this.pendingWrites -= 1;
             }
         });
         // A failed write must not prevent subsequent edits from being synchronized.

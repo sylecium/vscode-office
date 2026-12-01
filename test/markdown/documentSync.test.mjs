@@ -27,6 +27,7 @@ test('delayed writeback is ignored even after newer input arrives', async () => 
         return true;
     });
     const update = sync.update(editorContent);
+    assert.equal(sync.isWriting(), true);
     await Promise.resolve();
     editorContent = 'first\nnew input';
     assert.equal(sync.isWriteback('first\r\n'), true);
@@ -37,6 +38,7 @@ test('delayed writeback is ignored even after newer input arrives', async () => 
     assert.equal(editorContent, 'first\nnew input');
     // The same text arriving later as a genuine external edit must not be ignored.
     assert.equal(sync.isWriteback('first\n'), false);
+    assert.equal(sync.isWriting(), false);
 });
 
 test('writebacks are serialized and preserve the newest content', async () => {
@@ -68,6 +70,7 @@ test('a rejected write clears its marker and allows the next write', async () =>
     });
     await assert.rejects(sync.update('failed'), /write failed/);
     assert.equal(sync.isWriteback('failed'), false);
+    assert.equal(sync.isWriting(), false);
     assert.equal(await sync.update('retry'), true);
     assert.deepEqual(writes, ['failed', 'retry']);
 });

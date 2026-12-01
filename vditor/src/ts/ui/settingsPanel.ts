@@ -80,6 +80,20 @@ const buildLineHeightStepperHTML = (value: number) =>
         </div>
     </div>`;
 
+const escapeAttr = (value: string) => value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
+
+const buildCustomFontHTML = (fontFamily: string) => {
+    const known = FONT_FAMILY_OPTIONS.some((option) => option.value === fontFamily);
+    const custom = !fontFamily || known || fontFamily === "inherit" ? "" : fontFamily;
+    return `<div class="${SETTINGS_PANEL_CLASS}__dropdown-row">
+        <span class="${SETTINGS_PANEL_CLASS}__dropdown-label">Custom</span>
+        <input type="text" class="${SETTINGS_PANEL_CLASS}__stepper-input ${SETTINGS_PANEL_CLASS}__font-input" data-font-family value="${escapeAttr(custom)}" placeholder="Iosevka, Palatino" spellcheck="false">
+    </div>`;
+};
+
 const buildDropdownHTML = (key: string, label: string, options: readonly { label: string; value: string }[], currentValue: string) => {
     const current = options.find(o => o.value === currentValue);
     const displayLabel = current?.label ?? currentValue;
@@ -313,6 +327,7 @@ export const buildSettingsPanelHTML = (vditor: IVditor) => {
             <div class="${SETTINGS_PANEL_CLASS}__title">Typography</div>
             <div class="${SETTINGS_PANEL_CLASS}__group">
                 ${buildDropdownHTML(FONT_FAMILY_KEY, "Font", FONT_FAMILY_OPTIONS, fontFamily)}
+                ${buildCustomFontHTML(fontFamily)}
                 ${buildDropdownHTML(BOLD_COLOR_KEY, i18n.boldColor ?? "Bold Color", getBoldColorOptions(), boldColor)}
                 ${buildDropdownHTML(PAGE_WIDTH_KEY, i18n.pageWidth, PAGE_WIDTH_OPTIONS, pageWidth)}
                 ${buildLineHeightStepperHTML(lineHeight)}

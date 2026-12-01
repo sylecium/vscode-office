@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { handler, vscodeApi } from "../../util/vscode";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent";
 import SponsorBar from "../components/SponsorBar";
+import { tiffArrayBufferToPngBytes } from "../image/convertImage";
 import { capturePrintWindow } from "./capturePrint";
+import { replaceDocxTiffWithPng } from "./docxTiff";
 import "./Word.css";
 
 type WordColorMode = "light" | "adaptive";
@@ -100,7 +102,8 @@ export default function Word() {
             setDocumentKey(`${payload.documentCacheId ?? ""}-${payload.nonce ?? Date.now()}`);
             skipCommentsAutoOpenRef.current = true;
             setCommentsSidebarOpen(false);
-            const buffer = await loadOfficeBuffer(payload);
+            const raw = await loadOfficeBuffer(payload);
+            const buffer = await replaceDocxTiffWithPng(raw, tiffArrayBufferToPngBytes).catch(() => raw);
             setDocumentBuffer(buffer);
         } catch (e) {
             setError(e instanceof Error ? e.message : "Failed to load document");

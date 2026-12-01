@@ -15,10 +15,6 @@
 
 Présents avant les correctifs de novembre 2026 :
 
-- L'enregistrement CSV ou TSV convertit les fins de ligne Windows (CRLF) en LF et retire le dernier saut de ligne.
-- L'enregistrement CSV ou TSV ne garde que la première feuille, sans avertissement.
-- En `.xlsx`, les formules sont enregistrées sans leur résultat calculé. Les outils qui ne recalculent pas peuvent afficher des cellules vides.
-- Export Markdown : `mermaid.parse` est asynchrone, donc le `try/catch` de `src/service/markdown/ext/markdown-it-mermaid.js` ne capture pas ses erreurs. Sous Node seul, l'appel échoue avec `purify_default.addHook is not a function`. Retirer cet appel permettrait aussi de ne plus embarquer `mermaid` côté extension.
 - `Excel.tsx` : un avertissement de lint sur les dépendances d'un `useEffect` (`handleAutoFitColumns`).
 
 Signalés par une analyse automatique, non vérifiés :

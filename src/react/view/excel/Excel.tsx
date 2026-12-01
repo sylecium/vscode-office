@@ -121,6 +121,8 @@ function ExcelViewer() {
     const csvEncodingRef = useRef<CsvEncoding>('utf8')
     const legacyOverwriteAcceptedRef = useRef(false)
     const csvDelimiterRef = useRef(',')
+    const csvLineEndingRef = useRef('\n')
+    const csvTrailingNewlineRef = useRef(false)
     const initialFormattingRef = useRef('')
 
     useEffect(() => {
@@ -191,6 +193,14 @@ function ExcelViewer() {
         const sheets = spreadSheet.getData();
         const csvEncoding = csvEncodingRef.current;
         const csvDelimiter = csvDelimiterRef.current;
+        const csvLineEnding = csvLineEndingRef.current;
+        const csvTrailingNewline = csvTrailingNewlineRef.current;
+        const warnIfCsvKeepsFirstSheet = (targetExt: string) => {
+            const kind = targetExt.replace(/^\./, '').toLowerCase();
+            if ((kind === 'csv' || kind === 'tsv') && sheets.length > 1) {
+                message.warning({ duration: 6, content: t('viewer.csvFirstSheetOnly') });
+            }
+        };
 
         const notifyEncoding = (savedAsUtf8: boolean) => {
             if (!savedAsUtf8) return;
@@ -233,7 +243,8 @@ function ExcelViewer() {
                                         dialog.destroy();
                                         try {
                                             legacyOverwriteAcceptedRef.current = true;
-                                            notifyEncoding(await export_xlsx(spreadSheet, extRef.current, csvEncoding, undefined, csvDelimiter));
+                                            warnIfCsvKeepsFirstSheet(extRef.current);
+                                            notifyEncoding(await export_xlsx(spreadSheet, extRef.current, csvEncoding, undefined, csvDelimiter, csvLineEnding, csvTrailingNewline));
                                         } catch (error) {
                                             console.error(`Failed to save Excel file: ${(error as Error).message}`);
                                         }
@@ -267,7 +278,8 @@ function ExcelViewer() {
         }
 
         try {
-            notifyEncoding(await export_xlsx(spreadSheet, extRef.current, csvEncoding, undefined, csvDelimiter));
+            warnIfCsvKeepsFirstSheet(extRef.current);
+            notifyEncoding(await export_xlsx(spreadSheet, extRef.current, csvEncoding, undefined, csvDelimiter, csvLineEnding, csvTrailingNewline));
             spreadSheet.setSaveEnabled(false);
         } catch (error) {
             console.error(`Failed to save Excel file: ${(error as Error).message}`);
@@ -279,7 +291,11 @@ function ExcelViewer() {
         if (!spreadSheet) return;
         setSaveAsVisible(false);
         try {
-            if (await exportSaveAs(spreadSheet, fmt, csvEncodingRef.current, csvDelimiterRef.current)) {
+            const kind = fmt.replace(/^\./, '').toLowerCase();
+            if ((kind === 'csv' || kind === 'tsv') && spreadSheet.getData().length > 1) {
+                message.warning({ duration: 6, content: t('viewer.csvFirstSheetOnly') });
+            }
+            if (await exportSaveAs(spreadSheet, fmt, csvEncodingRef.current, csvDelimiterRef.current, csvLineEndingRef.current, csvTrailingNewlineRef.current)) {
                 message.warning({ duration: 6, content: t('viewer.csvSavedAsUtf8') });
             }
             if (!readOnlyRef.current) {
@@ -336,10 +352,10 @@ function ExcelViewer() {
             if (payload.ext?.match(/csv|tsv/i)) {
                 csvEncodingRef.current = detectCsvEncoding(buffer);
             }
-            const { sheets, maxLength, maxCols, csvDelimiter } = await loadSheets(buffer, payload.ext);
-            if (csvDelimiter) {
-                csvDelimiterRef.current = csvDelimiter;
-            }
+            const { sheets, maxLength, maxCols, csvDelimiter, csvLineEnding, csvTrailingNewline } = await loadSheets(buffer, payload.ext);
+            csvDelimiterRef.current = csvDelimiter ?? ',';
+            csvLineEndingRef.current = csvLineEnding ?? '\n';
+            csvTrailingNewlineRef.current = csvTrailingNewline ?? false;
             const viewRowLen = Math.max(maxLength ?? 0, MIN_VIEW_ROWS);
             const viewColLen = Math.max(maxCols ?? 0, MIN_VIEW_COLS);
             container.innerHTML = '';

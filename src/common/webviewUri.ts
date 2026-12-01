@@ -38,9 +38,19 @@ function isLocalAbsolutePath(linkUri: string): boolean {
     return (path.startsWith('/') && !path.startsWith('//')) || /^[a-zA-Z]:[\\/]/.test(path);
 }
 
+function decodePath(path: string): string {
+    return path.replace(/[^/\\]+/g, (segment) => {
+        try {
+            return decodeURIComponent(segment);
+        } catch {
+            return segment;
+        }
+    });
+}
+
 function resolveAbsoluteUri(linkUri: string, baseUri?: vscode.Uri): vscode.Uri {
     const { path, query, fragment } = splitPathQueryFragment(linkUri);
-    const normalizedPath = path.replace(/\\/g, '/');
+    const normalizedPath = decodePath(path).replace(/\\/g, '/');
     if (baseUri && baseUri.scheme !== 'file') {
         return baseUri.with({
             path: normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`,
@@ -58,7 +68,7 @@ function resolveRelativeUri(linkUri: string, baseUri: vscode.Uri): vscode.Uri | 
     }
 
     const baseDir = vscode.Uri.joinPath(baseUri.with({ query: '', fragment: '' }), '..');
-    const segments = path.split(/[/\\]+/).filter(Boolean);
+    const segments = decodePath(path).split(/[/\\]+/).filter(Boolean);
     let resolved = baseDir;
     for (const segment of segments) {
         if (segment === '.') {

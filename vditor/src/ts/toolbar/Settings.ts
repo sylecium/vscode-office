@@ -166,7 +166,11 @@ export class Settings extends MenuItem {
                 ? undefined
                 : value;
             setGlobalLocalStorageSetting(key, storedValue);
-            if (key === FONT_FAMILY_KEY) vditor.element.style.setProperty("--editor-font-family", value);
+            if (key === FONT_FAMILY_KEY) {
+                vditor.element.style.setProperty("--editor-font-family", value);
+                const custom = panelElement.querySelector<HTMLInputElement>("[data-font-family]");
+                if (custom) custom.value = FONT_FAMILY_OPTIONS.some((option) => option.value === value) ? "" : value;
+            }
             else if (key === CODE_FONT_FAMILY_KEY) {
                 if (value === "inherit") vditor.element.style.removeProperty("--code-font-family");
                 else vditor.element.style.setProperty("--code-font-family", value);
@@ -333,6 +337,21 @@ export class Settings extends MenuItem {
                 input.value = next.toFixed(1);
                 setGlobalLocalStorageSetting(LINE_HEIGHT_KEY, next);
                 vditor.element.style.setProperty("--editor-line-height", String(next));
+            }
+            if (input.dataset.fontFamily !== undefined) {
+                const value = input.value.trim();
+                const safe = value.length > 0 && value.length <= 200 && !/[;{}<>]/.test(value) && !/url\s*\(/i.test(value);
+                const next = !value ? "inherit" : safe ? value : "";
+                if (!next) {
+                    input.value = "";
+                    return;
+                }
+                input.value = next === "inherit" ? "" : next;
+                setGlobalLocalStorageSetting(FONT_FAMILY_KEY, next);
+                vditor.element.style.setProperty("--editor-font-family", next);
+                const label = panelElement.querySelector(`[data-dropdown-key="${FONT_FAMILY_KEY}"] .${SETTINGS_PANEL_CLASS}__dropdown-value`);
+                const known = FONT_FAMILY_OPTIONS.find((option) => option.value === next);
+                if (label) label.textContent = known?.label ?? next;
             }
         });
 

@@ -146,6 +146,7 @@ export default {
     formatCannotPreserveContent: '{} cannot preserve styles, merges, formulas, etc. Save as xlsx instead?',
     legacyFormatContent: '{} files keep cell values only here: formulas may be lost or stale, and styles, charts and images are removed. Save as xlsx instead?',
     csvSavedAsUtf8: 'Some characters do not exist in the original encoding: the file was saved as UTF-8.',
+    csvFirstSheetOnly: 'Only the first sheet is saved in CSV or TSV.',
     saveAsXlsx: 'Save as xlsx',
     saveAsOriginal: 'Save as original',
     chooseExportFormat: 'Choose export format',

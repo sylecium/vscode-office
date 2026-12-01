@@ -860,7 +860,13 @@
 				"properties": {
 					"vscode-office.chromiumPath": {
 						"type": "string",
-						"description": "Set the chromium browser location for exporting markdown pdf."
+						"description": "Chromium, Chrome or Edge executable used to export Markdown to PDF. Under WSL the Windows browser is detected automatically; set this if it is not."
+					},
+					"vscode-office.pdfFormat": {
+						"type": "string",
+						"enum": ["A3", "A4", "A5", "Letter", "Legal"],
+						"default": "A4",
+						"description": "Page size of a Markdown PDF export."
 					},
 					"vscode-office.puppeteerArgs": {
 						"type": "array",
@@ -968,7 +974,7 @@
 		"lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
 		"build": "vite build --mode=production",
 		"postinstall": "node scripts/patch-docx-icns.mjs",
-		"test": "node --test test/spreadsheet/roundtrip.test.mjs test/archive/extractTarget.test.mjs test/markdown/documentSync.test.mjs test/markdown/historySchedule.test.mjs test/markdown/instantPreview.test.mjs test/markdown/guardLute.test.mjs test/markdown/gitDiff.test.mjs test/markdown/switchTarget.test.mjs",
+		"test": "node --test test/spreadsheet/roundtrip.test.mjs test/archive/extractTarget.test.mjs test/markdown/documentSync.test.mjs test/markdown/historySchedule.test.mjs test/markdown/instantPreview.test.mjs test/markdown/guardLute.test.mjs test/markdown/gitDiff.test.mjs test/markdown/switchTarget.test.mjs test/markdown/yamlProperties.test.mjs test/markdown/webviewUri.test.mjs test/markdown/chromiumPaths.test.mjs test/markdown/docxTiff.test.mjs",
 		"package": "vsce package --no-dependencies",
 		"publish": "vsce publish --no-dependencies && ovsx publish --no-dependencies",
 		"vscode:prepublish": "npm run build"

@@ -33,6 +33,10 @@ export interface ExcelData {
     maxLength?: number;
     /** Detected column delimiter when loading CSV/TSV */
     csvDelimiter?: string;
+    /** Record separator of the CSV/TSV source, so a save does not turn CRLF into LF. */
+    csvLineEnding?: string;
+    /** The source ended with a record separator. */
+    csvTrailingNewline?: boolean;
 }
 
 const MIN_COL_WIDTH = 70;
@@ -137,8 +141,17 @@ const formatCellText = (cell: ExcelJS.Cell) => {
 
 /** Values that retyping the grid text would turn into another type. */
 const readCellSource = (cell: ExcelJS.Cell, text: string): CellSource | undefined => {
+    if (cell.formula) {
+        const raw = cell.value;
+        const result = raw && typeof raw === 'object' && 'result' in raw ? raw.result : undefined;
+        // Dates and errors are not JSON-safe: the grid clones cells through JSON.
+        if (typeof result === 'number' || typeof result === 'string' || typeof result === 'boolean') {
+            return { text, value: result, formula: cell.formula };
+        }
+        return undefined;
+    }
     const value = cell.value;
-    if (value == null || cell.formula) return undefined;
+    if (value == null) return undefined;
     if (value instanceof Date) return text ? { text, value: value.getTime(), date: true } : undefined;
     if (typeof value === 'boolean') return { text, value };
     if (typeof value === 'string') {
@@ -580,6 +593,8 @@ const loadCsv = (buffer: ArrayBuffer, delimiter?: string): ExcelData => {
     if (!csvStr) return emptySheet;
 
     const { rows, delimiter: csvDelimiter } = parseCsv(csvStr, delimiter);
+    const csvLineEnding = csvStr.includes('\r\n') ? '\r\n' : csvStr.includes('\r') ? '\r' : '\n';
+    const csvTrailingNewline = /[\r\n]$/.test(csvStr);
     const colCount = rows.reduce((max, row) => Math.max(max, row.length), 0);
 
     const processedRows: RowMap = {};
@@ -597,6 +612,8 @@ const loadCsv = (buffer: ArrayBuffer, delimiter?: string): ExcelData => {
         maxCols,
         maxLength: rows.length,
         csvDelimiter,
+        csvLineEnding,
+        csvTrailingNewline,
         sheets: [{
             name: 'Sheet1',
             rows: { len: rows.length, ...processedRows },

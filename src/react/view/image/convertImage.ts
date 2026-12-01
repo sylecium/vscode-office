@@ -105,6 +105,15 @@ async function convertTiff(blob: Blob): Promise<string> {
     return canvas.toDataURL('image/png');
 }
 
+export async function tiffArrayBufferToPngBytes(buffer: ArrayBuffer): Promise<Uint8Array> {
+    const dataUrl = await convertTiff(new Blob([buffer], { type: 'image/tiff' }));
+    const comma = dataUrl.indexOf(',');
+    const binary = atob(dataUrl.slice(comma + 1));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
+
 export async function resolveImageSrc(image: ImageSource): Promise<string> {
     const format = getFormatHint(image.src ?? '', image.ext);
     if (format) {

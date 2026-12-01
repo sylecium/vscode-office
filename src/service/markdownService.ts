@@ -1,9 +1,9 @@
 import { adjustImgPath } from "@/common/fileUtil";
 import { Output } from "@/common/Output";
-import { spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import chromeFinder from 'chrome-finder';
 import { fileTypeFromFile } from 'file-type';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, renameSync } from 'fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, renameSync } from 'fs';
 import { homedir } from 'os';
 import path, { dirname, extname, isAbsolute, join, parse } from 'path';
 import * as vscode from 'vscode';
@@ -11,6 +11,7 @@ import { Holder } from './markdown/holder';
 import { convertMd } from "./markdown/markdown-pdf";
 import type { ExportStyle } from "./markdown/exportTheme";
 import { Global, i18n } from "@/common/global";
+import { isWslEnvironment, wslChromiumCandidates } from "./markdown/chromiumPaths";
 import { switchMarkdownEditor } from "./markdown/switchEditor";
 
 export type ExportType = 'pdf' | 'html' | 'docx';
@@ -90,7 +91,7 @@ export class MarkdownService {
             "breaks": false,
             // pdf print option
             "printBackground": true,
-            format: format && PDF_FORMATS.has(format) ? format : "A4",
+            format: this.resolvePdfFormat(format),
             margin,
             style,
             printFrame,
@@ -136,9 +137,27 @@ export class MarkdownService {
         "/usr/bin/microsoft-edge",
     ]
 
+    private resolvePdfFormat(requested?: string) {
+        const format = requested || Global.getConfig<string>("pdfFormat");
+        return format && PDF_FORMATS.has(format) ? format : "A4";
+    }
+
+    private chromiumCandidates() {
+        if (!isWslEnvironment(process.platform, process.env, existsSync('/proc/sys/fs/binfmt_misc/WSLInterop'))) {
+            return this.paths;
+        }
+        let users: string[] = [];
+        try {
+            users = readdirSync('/mnt/c/Users');
+        } catch {
+            users = [];
+        }
+        return [...wslChromiumCandidates(users), ...this.paths];
+    }
+
     private getChromiumPath() {
         const chromiumPath = Global.getConfig<string>("chromiumPath")
-        const paths = [chromiumPath, ...this.paths]
+        const paths = [chromiumPath, ...this.chromiumCandidates()]
         for (const path of paths) {
             if (existsSync(path)) {
                 console.debug(`using chromium path is ${path}`)
@@ -227,9 +246,73 @@ export class MarkdownService {
         }
     }
 
+    private windowsPath(linuxPath: string): Promise<string> {
+        return new Promise((resolve, reject) => {
+            execFile('wslpath', ['-w', linuxPath], (error, stdout) => {
+                if (error) reject(error);
+                else resolve(stdout.trim());
+            });
+        });
+    }
+
+    private wslPath(windowsPath: string): Promise<string> {
+        return new Promise((resolve, reject) => {
+            execFile('wslpath', ['-u', windowsPath], (error, stdout) => {
+                if (error) reject(error);
+                else resolve(stdout.trim());
+            });
+        });
+    }
+
+    /** WSL's xclip cannot see the Windows clipboard. Ask Windows PowerShell instead. */
+    private saveClipboardViaWindows(imagePath: string, cb: (value: string) => void) {
+        const scriptPath = path.join(this.context.extensionPath, 'lib', 'pc.ps1');
+        void (async () => {
+            try {
+                const [winImage, winScript] = await Promise.all([
+                    this.windowsPath(imagePath),
+                    this.windowsPath(scriptPath),
+                ]);
+                const powershell = spawn('powershell.exe', [
+                    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                    '-File', winScript, winImage,
+                ]);
+                let out = '';
+                let reported = false;
+                const report = (value: string) => {
+                    if (reported) return;
+                    reported = true;
+                    cb(value);
+                };
+                powershell.stdout.on('data', (data) => { out += data.toString(); });
+                powershell.on('error', () => report('no image'));
+                powershell.on('close', () => {
+                    const result = out.trim();
+                    if (!result || result === 'no image') {
+                        report('no image');
+                        return;
+                    }
+                    if (result.startsWith('copied:')) {
+                        void this.wslPath(result.slice('copied:'.length).trim())
+                            .then((linux) => report(`copied:${linux}`))
+                            .catch(() => report('no image'));
+                        return;
+                    }
+                    report(imagePath);
+                });
+            } catch {
+                cb('no image');
+            }
+        })();
+    }
+
     private saveClipboardImageToFileAndGetPath(imagePath: string, cb: (value: string) => void) {
         if (!imagePath) return;
         const platform = process.platform;
+        if (platform === 'linux' && isWslEnvironment(process.platform, process.env, existsSync('/proc/sys/fs/binfmt_misc/WSLInterop'))) {
+            this.saveClipboardViaWindows(imagePath, cb);
+            return;
+        }
         if (platform === 'win32') {
             // Windows
             const scriptPath = path.join(this.context.extensionPath, '/lib/pc.ps1');

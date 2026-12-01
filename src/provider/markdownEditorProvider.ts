@@ -224,6 +224,22 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             content = updatedText;
             this.updateCount(content)
             handler.emit("update", updatedText)
+        }).on("fileChange", async () => {
+            // The text document is not always reloaded when another process writes the file.
+            if (pendingDocumentSync !== undefined || documentSync.isWriting()) return;
+            let disk: string;
+            try {
+                disk = new TextDecoder('utf-8').decode(await vscode.workspace.fs.readFile(uri)).replace(/\r/g, '');
+            } catch {
+                return;
+            }
+            if (disk === content || documentSync.isWriteback(disk)) return;
+            const openText = document.getText().replace(/\r/g, '');
+            if (document.isDirty && openText !== disk) return;
+            content = disk;
+            this.updateCount(content);
+            handler.emit("update", disk);
+            if (openText !== disk) await documentSync.update(disk);
         }).on("command", (command) => {
             if (command === 'office.markdown.paste') {
                 vscode.commands.executeCommand(command)

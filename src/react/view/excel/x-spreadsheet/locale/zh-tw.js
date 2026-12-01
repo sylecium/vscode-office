@@ -146,6 +146,7 @@ export default {
     formatCannotPreserveContent: '{} 格式不支援儲存樣式、合併儲存格、公式等豐富格式內容。是否另存為 xlsx？',
     legacyFormatContent: '在此儲存 {} 檔案只能保留儲存格的值：公式可能遺失或過期，樣式、圖表和圖片會被移除。是否另存為 xlsx？',
     csvSavedAsUtf8: '部分字元無法用原編碼表示：檔案已儲存為 UTF-8。',
+    csvFirstSheetOnly: 'CSV 或 TSV 只保存第一個工作表。',
     saveAsXlsx: '另存為 xlsx',
     saveAsOriginal: '仍以原格式儲存',
     chooseExportFormat: '選擇匯出格式',

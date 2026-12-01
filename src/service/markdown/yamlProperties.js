@@ -1,3 +1,5 @@
+const YAML = require('yaml')
+
 function trimYamlScalar(val) {
   val = val.trim()
   if (val.length >= 2) {
@@ -64,7 +66,7 @@ function yamlPropertyIcon(propType) {
   }
 }
 
-function parseYamlProperties(content) {
+function parseYamlPropertiesLines(content) {
   content = content.trim()
   if (!content) {
     return []
@@ -144,6 +146,60 @@ function parseYamlProperties(content) {
   return props
 }
 
+function yamlScalar(value) {
+  if (value == null) return ''
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (typeof value === 'number') return String(value)
+  if (typeof value === 'string') return value
+  if (value instanceof Date) return value.toISOString().slice(0, 10)
+  return ''
+}
+
+function propertiesFromMapping(mapping) {
+  const props = []
+  for (const key of Object.keys(mapping)) {
+    const raw = mapping[key]
+    let propType = inferYamlPropertyType(key)
+    if (Array.isArray(raw)) {
+      if (propType === 'text') propType = 'list'
+      const values = []
+      for (const item of raw) {
+        const text = yamlScalar(item).trim()
+        if (text) values.push(text)
+      }
+      props.push({ key, type: propType, values })
+      continue
+    }
+    if (raw && typeof raw === 'object' && !(raw instanceof Date)) {
+      props.push({ key, type: propType, values: [YAML.stringify(raw).trim()] })
+      continue
+    }
+    const scalar = yamlScalar(raw).trim()
+    if (!scalar) {
+      if (propType === 'text') propType = 'list'
+      props.push({ key, type: propType, values: [] })
+      continue
+    }
+    if (propType === 'text' && (scalar === 'true' || scalar === 'false')) propType = 'boolean'
+    props.push({ key, type: propType, values: [scalar] })
+  }
+  return props
+}
+
+function parseYamlProperties(content) {
+  content = content.trim()
+  if (!content) return []
+  try {
+    const parsed = YAML.parse(content)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return propertiesFromMapping(parsed)
+    }
+  } catch {
+    // A mapping the YAML parser rejects still goes through the line parser.
+  }
+  return parseYamlPropertiesLines(content)
+}
+
 function renderPropertyValues(prop, escapeHtml) {
   if (!prop.values.length) {
     return '<span class="vditor-properties__empty">—</span>'
@@ -189,7 +245,7 @@ function renderPropertyValues(prop, escapeHtml) {
         + `<span class="vditor-properties__boolean-label">${escapeHtml(prop.values[0])}</span>`
     }
     default:
-      return `<span class="vditor-properties__text">${escapeHtml(prop.values.join(', '))}</span>`
+      return `<span class="vditor-properties__text">${escapeHtml(prop.values.join(', ')).replace(/\n/g, '<br>')}</span>`
   }
 }
 

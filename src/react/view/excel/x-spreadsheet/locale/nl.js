@@ -88,6 +88,7 @@ export default {
     formatCannotPreserveContent: '{} kan stijlen, samenvoegingen, formules enz. niet behouden. Opslaan als xlsx?',
     legacyFormatContent: '{}-bestanden behouden hier alleen celwaarden: formules kunnen verloren gaan en stijlen, grafieken en afbeeldingen worden verwijderd. Opslaan als xlsx?',
     csvSavedAsUtf8: 'Sommige tekens bestaan niet in de oorspronkelijke codering: het bestand is als UTF-8 opgeslagen.',
+    csvFirstSheetOnly: 'CSV en TSV bewaren alleen het eerste blad.',
     saveAsXlsx: 'Opslaan als xlsx',
     saveAsOriginal: 'Opslaan in origineel formaat',
     chooseExportFormat: 'Exportformaat kiezen',

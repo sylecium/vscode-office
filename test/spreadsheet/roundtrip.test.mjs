@@ -11,7 +11,15 @@ const toArrayBuffer = (bytes) => new Uint8Array(bytes).slice().buffer;
 async function resave(ext, input, edit, encoding) {
     const data = await loadSheets(toArrayBuffer(input), `.${ext}`);
     edit?.(data.sheets[0].rows);
-    const fallback = await export_xlsx({ getData: () => data.sheets }, ext, encoding, undefined, data.csvDelimiter);
+    const fallback = await export_xlsx(
+        { getData: () => data.sheets },
+        ext,
+        encoding,
+        undefined,
+        data.csvDelimiter,
+        data.csvLineEnding,
+        data.csvTrailingNewline,
+    );
     return { data, bytes: new Uint8Array(saved()), fallback };
 }
 
@@ -47,6 +55,7 @@ test('xlsx keeps types, values and number formats', async () => {
     assert.deepEqual(sheet.getCell('B1').value, new Date(Date.UTC(2024, 0, 5)));
     assert.equal(sheet.getCell('B1').numFmt, 'yyyy-mm-dd');
     assert.equal(sheet.getCell('C1').value.formula, 'A1*2');
+    assert.equal(sheet.getCell('C1').value.result, 2469);
     assert.equal(sheet.getCell('D1').value, true);
     assert.equal(sheet.getCell('E1').value, '00123');
     assert.equal(sheet.getCell('F1').value, '42');
@@ -107,7 +116,7 @@ test('windows-1252 CSV is read and written without loss', async () => {
     assert.equal(data.sheets[0].rows[1].cells[1].text, 'Évry à côté');
     assert.equal(data.sheets[0].rows[2].cells[1].text, '12 €');
     assert.equal(fallback, false);
-    assert.equal(Buffer.from(bytes).toString('latin1').trim(), windows1252.toString('latin1').replaceAll('\r', '').trim());
+    assert.equal(Buffer.from(bytes).toString('latin1'), windows1252.toString('latin1'));
 });
 
 test('CSV switches to UTF-8 rather than replacing characters', async () => {
@@ -117,6 +126,15 @@ test('CSV switches to UTF-8 rather than replacing characters', async () => {
     assert.equal(fallback, true);
     assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
     assert.match(new TextDecoder().decode(bytes), /Łukasz 中;Évry à côté/);
+});
+
+test('CSV keeps CRLF when the file has no final newline, and LF when it does not', async () => {
+    const crlf = Buffer.from('a,b\r\n1,2', 'utf8');
+    const { bytes: crlfBytes } = await resave('csv', crlf, undefined, 'utf8');
+    assert.equal(Buffer.from(crlfBytes).toString('utf8'), 'a,b\r\n1,2');
+    const lf = Buffer.from('a,b\n1,2\n', 'utf8');
+    const { bytes: lfBytes } = await resave('csv', lf, undefined, 'utf8');
+    assert.equal(Buffer.from(lfBytes).toString('utf8'), 'a,b\n1,2\n');
 });
 
 test('CSV keeps its UTF-8 byte order mark', async () => {

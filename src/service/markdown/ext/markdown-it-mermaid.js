@@ -1,13 +1,7 @@
 import mermaid from 'mermaid'
 
-const mermaidChart = (code) => {
-  try {
-    mermaid.parse(code)
-    return `<div class="mermaid">${code}</div>`
-  } catch ({ str, hash }) {
-    return `<pre>${str}</pre>`
-  }
-}
+// parse() returns a promise and fails under Node (DOMPurify). The preview renders the div.
+const mermaidChart = (code) => `<div class="mermaid">${code}</div>`
 
 const MermaidPlugin = (md) => {
   md.mermaid = mermaid
