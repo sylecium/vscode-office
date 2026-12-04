@@ -127,7 +127,7 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
         typeElement = typeElement.parentElement;
     }
     let useHighlight = true;
-    // 移除
+    // Remove
     if (actionBtn.classList.contains("vditor-menu--current")) {
         if (commandName === "quote") {
             const quoteElement = hasClosestByMatchTag(typeElement, "BLOCKQUOTE");
@@ -161,7 +161,7 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
             actionBtn.classList.remove("vditor-menu--current");
         }
     } else {
-        // 添加
+        // Add
         if (vditor.ir.element.childNodes.length === 0) {
             vditor.ir.element.innerHTML = '<p data-block="0"><wbr></p>';
             setRangeByWbr(vditor.ir.element, range);

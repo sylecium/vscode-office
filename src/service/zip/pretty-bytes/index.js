@@ -22,7 +22,7 @@ const BIBYTE_UNITS = [
 	'Y',
 ];
 
-// 尽管这个才是正确的,  但由于windows的误用, 导致没多人认识
+// This is the correct one, but because of Windows misuse few people know it
 // const BIBYTE_UNITS = [ 'B', 'kiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB', 'ZiB', 'YiB', ];
 
 const BIT_UNITS = [

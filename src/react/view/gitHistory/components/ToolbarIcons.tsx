@@ -70,7 +70,7 @@ export function ThemeToggleIcon({
     adaptive: boolean;
     onClick: () => void;
 }) {
-    const label = adaptive ? '切换亮色' : '切换暗色（跟随 VS Code 主题）';
+    const label = adaptive ? 'Switch to light' : 'Switch to dark (follow VS Code theme)';
     return (
         <ToolbarTooltip content={label}>
             <button

@@ -96,7 +96,7 @@ export interface CellData {
     source?: CellSource;
     style?: number;
     merge?: CellMerge;
-    /** false 表示不可编辑（对应 Excel 锁定单元格） */
+    /** false means not editable (matches a locked Excel cell) */
     editable?: boolean;
     /** Cell note as ExcelJS reads it: plain text, or rich text runs. JSON safe, like `source`. */
     note?: string | { texts?: { text: string; font?: object }[] };
@@ -164,7 +164,7 @@ export interface SheetData {
     autofilter?: SheetAutofilterData;
     hyperlinks?: Record<string, SheetHyperlinkData>;
     validations?: SheetValidationData[];
-    /** Excel 工作表保护配置（不含密码） */
+    /** Excel sheet protection settings (without the password) */
     sheetProtection?: Record<string, unknown>;
     images?: SheetImage[];
     backgroundImage?: SheetBackgroundImage;

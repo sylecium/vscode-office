@@ -1,12 +1,12 @@
 /**
- * 非符号 insertText 快路径：跳过 wbr / SpinVditorDOM / outerHTML 替换。
+ * Fast path for non-symbol insertText: skip wbr / SpinVditorDOM / outerHTML replacement.
  * Enabled for every document size: plain characters never change the block structure,
  * so re-spinning the block on each keystroke is wasted work.
  */
 
 export const PLAIN_TEXT_FAST_PATH_MIN_LENGTH = 0;
 
-/** 会触发 Markdown 结构或 spin 处理的字符（含空白） */
+/** Characters (including whitespace) that trigger Markdown structure or spin processing */
 const MARKDOWN_TRIGGER_RE = /[`*_~#\-+>\[\]()|!$\\=\s]/;
 
 export const containsMarkdownTriggerChar = (text: string): boolean => {

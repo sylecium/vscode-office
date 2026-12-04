@@ -1,22 +1,22 @@
-/** 中等篇幅文档的 debounce 放行倍数（相对 undoDelay），与原默认行为一致 */
+/** Debounce max-wait factor (relative to undoDelay) for medium documents, same as the original default behavior */
 export const DEFAULT_HISTORY_MAX_WAIT_FACTOR = 3;
 
 /**
- * 超大文档阈值：超过后不设放行倍数，连续输入只重置 undoDelay 计时器，
- * 仅在停笔后触发 recordHistory / 保存，不因累计输入时长被强制 flush。
+ * Huge document threshold: above it no max-wait factor applies, continuous input only resets the undoDelay timer,
+ * recordHistory / save fire only after typing stops, with no forced flush due to accumulated typing time.
  */
 export const HISTORY_UNLIMITED_DEFER_LENGTH = 50_000;
 
-/** getHistoryMaxWaitFactor 返回值：仅 debounce，不强制 flush */
+/** Return value of getHistoryMaxWaitFactor: debounce only, no forced flush */
 export const HISTORY_UNLIMITED_DEFER_FACTOR = -1;
 
-/** Markdown 常见篇幅分级（字符数，与 String.length 一致） */
-const LENGTH_SNIPPET = 800;       // 便签、单行备忘
-const LENGTH_SHORT = 2_500;       // 短文、日报
-const LENGTH_README = 6_000;      // README、博客短文
-const LENGTH_ARTICLE = 12_000;    // 技术文章
-const LENGTH_CHAPTER = 20_000;    // 长文、文档章节
-const LENGTH_LARGE_PAGE = 30_000; // 大型单页、多节合一
+/** Typical Markdown size tiers (in characters, same as String.length) */
+const LENGTH_SNIPPET = 800;       // sticky note, one-line memo
+const LENGTH_SHORT = 2_500;       // short text, daily note
+const LENGTH_README = 6_000;      // README, short blog post
+const LENGTH_ARTICLE = 12_000;    // technical article
+const LENGTH_CHAPTER = 20_000;    // long text, documentation chapter
+const LENGTH_LARGE_PAGE = 30_000; // large single page, several sections combined
 
 const HISTORY_MAX_WAIT_FACTOR_MIN = 1;
 const HISTORY_MAX_WAIT_FACTOR_MAX = 5;
@@ -26,8 +26,8 @@ export const isUnlimitedHistoryDefer = (maxWaitFactor: number): boolean => {
 };
 
 /**
- * 根据首次加载的 Markdown 体量计算 debounce 放行倍数。
- * 文档越大，放行倍数越高；≥5 万字仅 debounce，不设放行上限。
+ * Compute the debounce max-wait factor from the size of the Markdown on first load.
+ * The larger the document, the higher the factor; from 50k characters, debounce only, with no max wait.
  */
 export const computeHistoryMaxWaitFactor = (markdownLength: number): number => {
     // Beyond a README-sized document, full serialization is costly: never force a flush
@@ -69,9 +69,9 @@ export const getHistoryMaxWaitFactor = (vditor: IVditor): number => {
 };
 
 /**
- * 连续输入时 debounce 会被不断重置。
- * 未超限时返回 undoDelay；超过 maxWait 后返回 0 强制入栈。
- * 超大文档（unlimited）始终返回 undoDelay，只靠停笔触发保存。
+ * Continuous input keeps resetting the debounce.
+ * Returns undoDelay while under the limit; returns 0 past maxWait to force a push to the stack.
+ * Huge documents (unlimited) always return undoDelay and save only after typing stops.
  */
 export const getHistoryRecordWait = (
     burstStartedAt: number,

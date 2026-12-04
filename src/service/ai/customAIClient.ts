@@ -1,4 +1,4 @@
-/** 主流 AI HTTP API 格式 */
+/** Mainstream AI HTTP API formats */
 export type CustomAIApiFormat = "auto" | "openai" | "anthropic" | "gemini" | "ollama";
 
 export interface CustomAIRequestOptions {
@@ -19,7 +19,7 @@ const DEFAULT_MODELS: Record<Exclude<CustomAIApiFormat, "auto">, string> = {
 
 const trimTrailingSlash = (url: string) => url.replace(/\/+$/, "");
 
-/** 根据 URL 猜测 API 格式 */
+/** Guess the API format from the URL */
 export const detectCustomAIFormat = (url: string): Exclude<CustomAIApiFormat, "auto"> => {
     const lower = url.toLowerCase();
     if (lower.includes("anthropic.com") || lower.includes("/v1/messages")) {
@@ -334,7 +334,7 @@ export interface StreamCustomAIOptions extends CustomAIRequestOptions {
     onChunk: (chunk: string) => void;
 }
 
-/** 从 SSE 行中提取 delta 文本，兼容 OpenAI / Anthropic / Ollama / Gemini 流格式 */
+/** Extract the delta text from an SSE line, supports OpenAI / Anthropic / Ollama / Gemini stream formats */
 const parseStreamChunk = (format: Exclude<CustomAIApiFormat, "auto">, line: string): string => {
     const dataPrefix = "data: ";
     if (line.startsWith(dataPrefix)) {
@@ -362,7 +362,7 @@ const parseStreamChunk = (format: Exclude<CustomAIApiFormat, "auto">, line: stri
     return "";
 };
 
-/** 流式请求 body（在 non-stream body 上加 stream: true） */
+/** Streaming request body (adds stream: true to the non-stream body) */
 const buildStreamBody = (
     format: Exclude<CustomAIApiFormat, "auto">,
     body: Record<string, unknown>,
@@ -371,7 +371,7 @@ const buildStreamBody = (
         case "anthropic":
             return { ...body, stream: true };
         case "gemini":
-            // Gemini 流式需要换用 streamGenerateContent 端点，URL 已在 resolveGeminiUrl 中处理
+            // Gemini streaming needs the streamGenerateContent endpoint; the URL is already handled in resolveGeminiUrl
             return body;
         case "ollama":
             return { ...body, stream: true };
@@ -380,11 +380,11 @@ const buildStreamBody = (
     }
 };
 
-/** 将 Gemini URL 从 generateContent 换为 streamGenerateContent */
+/** Switch a Gemini URL from generateContent to streamGenerateContent */
 const toGeminiStreamUrl = (url: string): string =>
     url.replace(/:generateContent(\?|$)/, ":streamGenerateContent$1");
 
-/** 流式调用自定义 AI，每个 token 通过 onChunk 回调，全部结束后 resolve */
+/** Stream a custom AI call: each token is passed to onChunk, resolves once everything is received */
 export const streamCustomAI = async (options: StreamCustomAIOptions): Promise<void> => {
     const rawUrl = options.url?.trim();
     if (!rawUrl) throw new Error("API URL is required.");
@@ -433,7 +433,7 @@ export const streamCustomAI = async (options: StreamCustomAIOptions): Promise<vo
     }
 };
 
-/** 调用自定义 AI HTTP 接口，自动适配 OpenAI / Anthropic / Gemini / Ollama 等格式 */
+/** Call a custom AI HTTP endpoint, adapting to OpenAI / Anthropic / Gemini / Ollama and similar formats */
 export const callCustomAI = async (options: CustomAIRequestOptions): Promise<string> => {
     const rawUrl = options.url?.trim();
     if (!rawUrl) {

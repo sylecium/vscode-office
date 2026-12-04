@@ -120,7 +120,7 @@ async function creatOutlines(doc, dictArray) {
     const outlineRefers = buildOutline(dictArray, doc, outlinesDictRef);
 
 
-    // 下面是将outline引用绑定pdf outline
+    // The code below binds the outline references to the pdf outline
     const outlinesDictMap = new Map();
     outlinesDictMap.set(PDFName.Type, PDFName.of("Outlines"));
     outlinesDictMap.set(PDFName.of("First"), outlineRefers[0]);

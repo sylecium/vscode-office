@@ -23,14 +23,14 @@ type CacheFocusState = {
     endPath?: number[];
     scrollTop?: number;
     blockIndex?: number;
-    /** 光标相对编辑器可视区域顶部的距离；仅滚动时光标可见时记录 */
+    /** Distance of the caret from the top of the editor's visible area; recorded only if the caret is visible while scrolling */
     caretViewportOffset?: number;
 };
 
 type RestoreFocusOptions = {
-    /** 页面/文档首次加载时恢复（读取持久化焦点，不依赖本次会话是否失焦过） */
+    /** Restore on the first page/document load (reads the persisted focus, whether or not it was blurred in this session) */
     onLoad?: boolean;
-    /** 是否恢复光标并 focus；默认 true。false 时仍恢复滚动 */
+    /** Whether to restore the caret and focus; defaults to true. When false, scroll is still restored */
     restoreCaret?: boolean;
 };
 
@@ -289,7 +289,7 @@ const isEditorFocused = (vditor: IVditor) => {
         || isInsideCodeBlockChrome(activeElement);
 };
 
-/** 有打开的弹窗/浮层时不应自动抢回编辑器焦点，否则会把弹窗关掉 */
+/** With an open dialog/popover, do not grab editor focus back automatically, or it would close the dialog */
 const hasOpenEditorOverlay = (vditor: IVditor) => {
     const root = vditor.element;
     const aiDialog = root.querySelector<HTMLElement>(".vditor-ai-dialog-overlay");

@@ -12,19 +12,19 @@ function getSystemDefaultFont() {
  * @type {BaseFont[]}
  */
 const macCnFonts = [
-  { key: 'STSong', title: '华文宋体' },
-  { key: 'STHeiti', title: '华文黑体' },
-  { key: 'STKaiti', title: '华文楷体' },
-  { key: 'STFangsong', title: '华文仿宋' },
-  { key: 'STXihei', title: '华文细黑' },
+  { key: 'STSong', title: 'STSong' },
+  { key: 'STHeiti', title: 'STHeiti' },
+  { key: 'STKaiti', title: 'STKaiti' },
+  { key: 'STFangsong', title: 'STFangsong' },
+  { key: 'STXihei', title: 'STXihei' },
   { key: 'Menlo', title: 'Menlo' },
 ];
 
 const winCnFonts = [
-  { key: 'SimSun', title: '宋体' },
-  { key: 'SimHei', title: '黑体' },
-  { key: 'KaiTi', title: '楷体' },
-  { key: 'FangSong', title: '仿宋' },
+  { key: 'SimSun', title: 'SimSun' },
+  { key: 'SimHei', title: 'SimHei' },
+  { key: 'KaiTi', title: 'KaiTi' },
+  { key: 'FangSong', title: 'FangSong' },
   { key: 'Consolas', title: 'Consolas' },
 ];
 
@@ -36,10 +36,10 @@ function getPlatformCnFonts() {
 }
 
 const baseFonts = [
-  // 系统默认
+  // System default
   getSystemDefaultFont(),
   { divider: true },
-  // 通用字体
+  // Common fonts
   { key: 'Arial', title: 'Arial' },
   { key: 'Helvetica', title: 'Helvetica' },
   { key: 'Verdana', title: 'Verdana' },
@@ -49,7 +49,7 @@ const baseFonts = [
   { key: 'Times New Roman', title: 'Times New Roman' },
   { key: 'Georgia', title: 'Georgia' },
   { key: 'Courier New', title: 'Courier New' },
-  // 平台中文字体
+  // Platform Chinese fonts
   ...(() => {
     const cnFonts = getPlatformCnFonts();
     return cnFonts.length ? [{ divider: true }, ...cnFonts] : [];
