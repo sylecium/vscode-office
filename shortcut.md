@@ -19,7 +19,7 @@
 | 代码           | Ctrl G / ⌘ G          |                   |
 | 元素前插入空块 | Ctrl Shift B / ⌘ ⇧ B | wysiwyg & ir 模式 |
 | 元素后插入空块 | Ctrl Shift E / ⌘ ⇧ E | wysiwyg & ir 模式 |
-| 表格           | Ctrl M / ⌘ M          | 参见下文          |
+| 表格           | -                     | 参见下文          |
 | 撤销           | Ctrl Z / ⌘ Z          |                   |
 | 重做           | Ctrl Y / ⌘ Y          |                   |
 | 隐藏编辑器     | Ctrl P / ⌘ P          | sv 模式           |
@@ -71,7 +71,7 @@
 | 隐藏编辑界面           | Escape               |
 | 选中所有代码           | Ctrl A / ⌘ A        |
 
-### 表格 Ctrl M / ⌘ M
+### 表格
 
 | 名称                   | 快捷键                               |
 | ---------------------- | ------------------------------------ |
@@ -110,7 +110,7 @@
 | Inline Code            | Ctrl G / ⌘ G          |                   |
 | Insert Block to Before | Ctrl Shift B / ⌘ ⇧ B | wysiwyg & ir mode |
 | Insert Block to End    | Ctrl Shift E / ⌘ ⇧ E | wysiwyg & ir mode |
-| Table                  | Ctrl M / ⌘ M          | see below         |
+| Table                  | -                     | see below         |
 | Undo                   | Ctrl Z / ⌘ Z          |                   |
 | Redo                   | Ctrl Y / ⌘ Y          |                   |
 | Hide Edit              | Ctrl P / ⌘ P          | sv mode           |
@@ -162,7 +162,7 @@
 | Hide Edit                   | Escape               |
 | Select all Code Block       | Ctrl A / ⌘ A        |
 
-### Table Ctrl M / ⌘ M
+### Table
 
 | Name                        | Keymap                               |
 | --------------------------- | ------------------------------------ |

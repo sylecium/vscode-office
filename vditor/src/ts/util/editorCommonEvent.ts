@@ -222,9 +222,26 @@ export const macOptionSymbolEvent = (vditor: IVditor) => {
     }, true);
 };
 
+// Ctrl+M O belongs to the editor host (Cursor: open folder). The "O" must not edit the document, and must
+// keep bubbling so the webview still forwards it to the host.
+let afterCtrlM = false;
+const hostChordKeys = new WeakSet<Event>();
+const trackHostChord = (event: KeyboardEvent) => {
+    if (["Control", "Meta", "Shift", "Alt"].includes(event.key)) {
+        return;
+    }
+    const key = event.key.toLowerCase();
+    if (afterCtrlM && key === "o") {
+        event.preventDefault(); // also makes CodeMirror ignore it
+        hostChordKeys.add(event);
+    }
+    afterCtrlM = key === "m" && isCtrl(event) && !event.altKey && !event.shiftKey;
+};
+
 export const hotkeyEvent = (vditor: IVditor, editorElement: HTMLElement) => {
+    editorElement.addEventListener("keydown", trackHostChord, true);
     editorElement.addEventListener("keydown", (event: KeyboardEvent & { target: HTMLElement }) => {
-        if (isInsideCodeBlockChrome(event.target)) {
+        if (hostChordKeys.has(event) || isInsideCodeBlockChrome(event.target)) {
             return;
         }
         // User-configured shortcuts take precedence over built-in ones.
