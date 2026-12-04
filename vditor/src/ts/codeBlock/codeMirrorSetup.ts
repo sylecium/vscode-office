@@ -38,7 +38,8 @@ export const vditorCodeMirrorSetup = [
     highlightActiveLine(),
     keymap.of(stopHandledCodeMirrorKeymap([
         ...closeBracketsKeymap,
-        ...defaultKeymap,
+        // Ctrl+M (toggle tab focus) would swallow the first key of Cursor's Ctrl+M O.
+        ...defaultKeymap.filter((binding) => binding.key !== "Ctrl-m"),
         ...historyKeymap,
         ...completionKeymap,
     ])),

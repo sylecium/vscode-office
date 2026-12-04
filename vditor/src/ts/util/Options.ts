@@ -228,7 +228,6 @@ export class Options {
             icon: getToolbarCodicon("upload"),
             name: "upload",
         }, {
-            hotkey: "⌘M",
             icon: getToolbarCodicon("table"),
             name: "table",
             prefix: "| col1",
