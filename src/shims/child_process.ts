@@ -8,8 +8,10 @@ function stubFn(method: string) {
 
 export const spawn = stubFn('spawn');
 export const exec = stubFn('exec');
+export const execFile = stubFn('execFile');
 
 export default {
     spawn,
     exec,
+    execFile,
 };
