@@ -1,6 +1,6 @@
 import { FilePermission, Uri, workspace } from 'vscode';
 
-/** git 协议或本地文件系统标记为只读时返回 true */
+/** Returns true when the git scheme or the local file system marks the file read-only */
 export async function isUriReadOnly(uri: Uri): Promise<boolean> {
     if (uri.scheme === 'git') {
         return true;

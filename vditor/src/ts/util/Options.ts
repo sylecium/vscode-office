@@ -111,7 +111,7 @@ export class Options {
             } else {
                 this.options.toolbar = this.mergeToolbar(this.defaultOptions.toolbar);
             }
-            // 支持不够完善，我先注释了，后期再打开
+            // Support is incomplete, commented out for now, to be enabled later
             // if (this.options.rtl) {
             //     this.defaultOptions.rtl = this.options.rtl;
             // }
@@ -119,7 +119,7 @@ export class Options {
 
         const mergedOptions = merge(this.defaultOptions, this.options);
 
-        // 兼容旧配置传入的 sv（分割视图），映射为 ir
+        // Compatibility: map sv (split view) from old settings to ir
         if ((mergedOptions.mode as string) === "sv") {
             mergedOptions.mode = "ir";
         }

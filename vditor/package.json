@@ -1,7 +1,7 @@
 {
   "name": "vscode-vditor",
   "version": "4.0.0",
-  "description": "♏ 易于使用的 Markdown 编辑器，为适配不同的应用场景而生",
+  "description": "♏ An easy-to-use Markdown editor, built to fit different use cases",
   "author": "cweijan",
   "homepage": "https://github.com/vscode-ext-studio/vditor",
   "scripts": {
