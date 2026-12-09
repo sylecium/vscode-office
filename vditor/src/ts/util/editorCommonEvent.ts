@@ -86,7 +86,7 @@ export const wheelZoomFontSizeEvent = (vditor: IVditor, editorElement: HTMLEleme
             return;
         }
 
-        const direction = event.deltaY > 0 ? -1 : 1;
+        const direction = Math.sign(-event.deltaY);
         if (direction === 0) {
             return;
         }

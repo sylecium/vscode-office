@@ -112,7 +112,7 @@ export function replaceCellText(
     replaceText: string,
     options: FindOptions,
 ): boolean {
-    const sheet = sheets[sheetIndexSafe(sheets, match.sheetIndex)];
+    const sheet = sheetIndexSafe(sheets, match.sheetIndex);
     const row = sheet?.rows?.[match.ri];
     if (!row || typeof row !== 'object' || !('cells' in row)) return false;
     const cell = row.cells?.[match.ci];
