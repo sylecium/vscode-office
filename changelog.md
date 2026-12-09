@@ -1,5 +1,22 @@
 # Change log
 
+# 4.3.7 2026-12-09
+
+Markdown Editor:
+
+- Ctrl+L opens Cursor's agents panel again: "Select block" has no default shortcut (map `selectBlock` in `shortcuts` to restore one), and the PDF viewer no longer uses Ctrl/Cmd+L for its dark mode.
+- Changes made to the file by another tool, such as an agent saving it repeatedly, refresh the editor at most once per second, and only while its tab is visible.
+- Ctrl + horizontal wheel no longer zooms the editor font.
+
+Fixes:
+
+- Find and replace in the Excel viewer replaces the text again.
+- Copying a zip entry that has a comment no longer fails.
+
+Development:
+
+- `bun run typecheck` checks the extension, the webviews and Vditor; the three tsconfig files match the build.
+
 # 4.3.6 2026-12-01
 
 Markdown Editor:
