@@ -154,7 +154,7 @@
       if (btn) {
         btn.classList.toggle('toggled', on);
         btn.innerHTML = on ? BULB_ICON : MOON_ICON;
-        btn.title = on ? 'Switch PDF to light mode (Ctrl/Cmd+L)' : 'Switch PDF to dark mode (Ctrl/Cmd+L)';
+        btn.title = on ? 'Switch PDF to light mode' : 'Switch PDF to dark mode';
         btn.setAttribute('aria-label', on ? 'Switch PDF to light mode' : 'Switch PDF to dark mode');
       }
     };
@@ -169,12 +169,6 @@
     };
     const btn = document.getElementById('darkModeToggle');
     if (btn) btn.addEventListener('click', toggle);
-    window.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
-        e.preventDefault();
-        toggle();
-      }
-    })
   }
 
   function getSidebarWidth() {

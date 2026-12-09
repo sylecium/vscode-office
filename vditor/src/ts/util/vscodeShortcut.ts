@@ -205,14 +205,11 @@ export const runBlockCommand = (vditor: IVditor, command: BlockCommand): boolean
     return false;
 };
 
-/** Default bindings; a command remapped in options.shortcuts loses its default binding. */
+/** Default bindings (selectBlock has none: Ctrl+L belongs to Cursor's agents panel); a command remapped in options.shortcuts loses its default binding. */
 const matchDefaultBlockCommand = (event: KeyboardEvent): BlockCommand | null => {
     const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
     if (!isCtrl(event) && event.shiftKey && event.altKey && vertical) {
         return event.key === "ArrowUp" ? "copyBlockUp" : "copyBlockDown";
-    }
-    if (isCtrl(event) && !event.shiftKey && !event.altKey && (event.key === "l" || event.key === "L")) {
-        return "selectBlock";
     }
     if (isCtrl(event) && event.shiftKey && !event.altKey && (event.key === "k" || event.key === "K")) {
         return "deleteBlock";
@@ -226,7 +223,7 @@ const matchDefaultBlockCommand = (event: KeyboardEvent): BlockCommand | null => 
     return null;
 };
 
-/** VS Code shortcuts: Alt+↑/↓ move line, Shift+Alt+↑/↓ copy line, Shift+Ctrl+K delete line, Ctrl+L select line, Ctrl+Enter insert empty line */
+/** VS Code shortcuts: Alt+↑/↓ move line, Shift+Alt+↑/↓ copy line, Shift+Ctrl+K delete line, Ctrl+Enter insert empty line */
 export const handleVscodeShortcut = (vditor: IVditor, event: KeyboardEvent): boolean => {
     if (event.isComposing) {
         return false;

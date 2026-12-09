@@ -803,7 +803,7 @@
 							},
 							"selectBlock": {
 								"type": "string",
-								"description": "Select block (default ctrl+l)"
+								"description": "Select block (no default shortcut, Ctrl+L is left to the editor host)"
 							},
 							"insertBlockBelow": {
 								"type": "string",
