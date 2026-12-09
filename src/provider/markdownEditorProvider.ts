@@ -21,6 +21,7 @@ import {
 import { ViewerSettingsService } from '@/service/viewerSettingsService';
 import { parseWebviewResourceUri } from '@/common/webviewUri';
 import { MarkdownDocumentSync } from '@/service/markdown/documentSync';
+import { ExternalWebviewSyncScheduler } from '@/service/markdown/externalWebviewSync';
 import { openLinkedFile } from '@/service/markdown/linkedFile';
 import { escapePreviewAttribute, renderInstantPreview } from '@/service/markdown/instantPreview';
 import { openWebLink } from '@/common/openWebLink';
@@ -157,11 +158,25 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const rootPath = webview.asWebviewUri(contextUri).toString();
 
         Holder.activeDocument = document;
+        let externalDirtyWhileHidden = false;
+        // `content` is the latest known text: a flush is stale once the webview has sent newer edits.
+        const externalWebviewSync = new ExternalWebviewSyncScheduler(text => {
+            if (text !== content) return;
+            if (!handler.panel.visible) {
+                externalDirtyWhileHidden = true;
+                return;
+            }
+            handler.emit("update", text);
+        });
         handler.panel.onDidChangeViewState(e => {
             Holder.activeDocument = e.webviewPanel.visible ? document : Holder.activeDocument
             if (e.webviewPanel.visible) {
                 this.updateCount(content)
                 this.countStatus.show()
+                if (externalDirtyWhileHidden) {
+                    externalDirtyWhileHidden = false;
+                    handler.emit("update", content);
+                }
             } else {
                 this.countStatus.hide()
             }
@@ -199,6 +214,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         registerMarkdownWebview(uri, handler);
         handler.panel.onDidDispose(() => {
             unregisterMarkdownFlush(flushKey);
+            externalWebviewSync.dispose();
             void flushDocumentSync();
             unregisterMarkdownWebview(uri);
         });
@@ -223,7 +239,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             if (documentSync.isWriteback(updatedText) || content == updatedText) return;
             content = updatedText;
             this.updateCount(content)
-            handler.emit("update", updatedText)
+            externalWebviewSync.schedule(updatedText)
         }).on("fileChange", async () => {
             // The text document is not always reloaded when another process writes the file.
             if (pendingDocumentSync !== undefined || documentSync.isWriting()) return;
@@ -238,7 +254,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             if (document.isDirty && openText !== disk) return;
             content = disk;
             this.updateCount(content);
-            handler.emit("update", disk);
+            externalWebviewSync.schedule(disk);
             if (openText !== disk) await documentSync.update(disk);
         }).on("command", (command) => {
             if (command === 'office.markdown.paste') {
