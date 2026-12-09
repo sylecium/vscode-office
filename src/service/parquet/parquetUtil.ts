@@ -7,7 +7,7 @@ export interface ParquetFieldInfo {
 }
 
 function asyncBufferFromBuffer(buffer: Buffer): AsyncBuffer {
-    const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer;
     return {
         byteLength: buffer.byteLength,
         slice(start: number, end?: number) {

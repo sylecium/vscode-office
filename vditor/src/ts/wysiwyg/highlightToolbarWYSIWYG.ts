@@ -313,7 +313,7 @@ export const highlightToolbarWYSIWYG = (vditor: IVditor) => {
                         return;
                     }
                 }
-                if (!blockRenderElement || (blockRenderElement !== false && isBlock && !blockRenderElement.contains(itemElement))) {
+                if (!blockRenderElement || (isBlock && !blockRenderElement.contains(itemElement))) {
                     previousElement.style.display = "none";
                 }
             });
@@ -910,7 +910,7 @@ export const handleLinkPopoverAltEnter = (vditor: IVditor, range: Range): boolea
 
     const image = resolveAdjacentEditableImage(vditor, range);
     if (image) {
-        genImagePopoverForElement(vditor, image);
+        genImagePopoverForElement(vditor, image as HTMLImageElement);
         focusLinkPopoverInput(vditor);
         return true;
     }

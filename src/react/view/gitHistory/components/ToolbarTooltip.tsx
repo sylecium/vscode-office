@@ -145,7 +145,7 @@ export default function ToolbarTooltip({ content, children, wrap = false, pinOnC
                     });
                 }}
             >
-                {cloneElement(children, {
+                {cloneElement(children as ReactElement<Record<string, unknown>>, {
                     ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
                     title: undefined,
                 })}

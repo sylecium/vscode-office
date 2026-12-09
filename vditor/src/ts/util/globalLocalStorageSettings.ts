@@ -250,7 +250,7 @@ export const setAiPreference = (key: string, value: string | undefined) => {
 const normalizeGlobalSettingsForStorage = (
     globalSettings: GlobalLocalStorageSettings | Record<string, unknown> | undefined,
 ): GlobalLocalStorageSettings => {
-    const normalized: GlobalLocalStorageSettings = { ...(globalSettings ?? {}) };
+    const normalized = { ...(globalSettings ?? {}) } as GlobalLocalStorageSettings;
     for (const key of [AI_PROMPTS_KEY, AI_MODELS_KEY]) {
         const value = normalized[key];
         if (value !== undefined && typeof value !== "string") {

@@ -1,4 +1,5 @@
 import ExcelJS from '@cweijan/exceljs';
+import type * as ExcelTypes from '@cweijan/exceljs';
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { parseCsv } from './csvParser';
@@ -19,9 +20,9 @@ import { dateToText, isNumberText, serialToDate, type CellSource } from './excel
 
 type RowMap = NonNullable<SheetData['rows']>;
 
-type ExcelJsWorksheetWithMerges = ExcelJS.Worksheet & {
+type ExcelJsWorksheetWithMerges = ExcelTypes.Worksheet & {
     _merges?: Record<string, string | { range?: string }>;
-    model: ExcelJS.Worksheet['model'] & {
+    model: ExcelTypes.Worksheet['model'] & {
         mergeCells?: string[];
         merges?: string[];
     };
@@ -75,7 +76,7 @@ const normalizeMergeRange = (merge: unknown): string | null => {
     return null;
 };
 
-const readWorksheetMerges = (worksheet: ExcelJS.Worksheet): string[] => {
+const readWorksheetMerges = (worksheet: ExcelTypes.Worksheet): string[] => {
     const ws = worksheet as ExcelJsWorksheetWithMerges;
     const mergeCandidates = [
         ...(ws.model?.merges ?? []),
@@ -110,7 +111,7 @@ const buildCsvCols = (rows: any[][], colCount: number) => {
     return cols;
 };
 
-const buildColsFromWorksheet = (worksheet: ExcelJS.Worksheet, colCount: number) => {
+const buildColsFromWorksheet = (worksheet: ExcelTypes.Worksheet, colCount: number) => {
     const cols: Record<number, { width: number }> = {};
     for (let i = 1; i <= colCount; i += 1) {
         const width = excelColWidthToPx(worksheet.getColumn(i).width) ?? DEFAULT_COL_WIDTH;
@@ -119,10 +120,10 @@ const buildColsFromWorksheet = (worksheet: ExcelJS.Worksheet, colCount: number) 
     return cols;
 };
 
-const formatCellText = (cell: ExcelJS.Cell) => {
+const formatCellText = (cell: ExcelTypes.Cell) => {
     const raw = cell.value;
     if (raw && typeof raw === 'object' && 'hyperlink' in raw) {
-        const hv = raw as ExcelJS.CellHyperlinkValue;
+        const hv = raw as ExcelTypes.CellHyperlinkValue;
         return hv.text || hv.hyperlink || '';
     }
     if (cell.formula) return `=${cell.formula}`;
@@ -140,7 +141,7 @@ const formatCellText = (cell: ExcelJS.Cell) => {
 };
 
 /** Values that retyping the grid text would turn into another type. */
-const readCellSource = (cell: ExcelJS.Cell, text: string): CellSource | undefined => {
+const readCellSource = (cell: ExcelTypes.Cell, text: string): CellSource | undefined => {
     if (cell.formula) {
         const raw = cell.value;
         const result = raw && typeof raw === 'object' && 'result' in raw ? raw.result : undefined;
@@ -160,7 +161,7 @@ const readCellSource = (cell: ExcelJS.Cell, text: string): CellSource | undefine
     return typeof value === 'object' && ('richText' in value || 'error' in value) ? { text, value } : undefined;
 };
 
-const readFreezeFromWorksheet = (worksheet: ExcelJS.Worksheet): string | undefined => {
+const readFreezeFromWorksheet = (worksheet: ExcelTypes.Worksheet): string | undefined => {
     const views = worksheet.views;
     if (!views?.length) return undefined;
     for (let i = 0; i < views.length; i += 1) {
@@ -176,7 +177,7 @@ const readFreezeFromWorksheet = (worksheet: ExcelJS.Worksheet): string | undefin
 
 type ExcelJsSheetExtras = Pick<SheetData, 'freeze' | 'autofilter'>;
 
-const readSheetExtras = (worksheet: ExcelJS.Worksheet): ExcelJsSheetExtras => {
+const readSheetExtras = (worksheet: ExcelTypes.Worksheet): ExcelJsSheetExtras => {
     const extras: ExcelJsSheetExtras = {};
     const freeze = readFreezeFromWorksheet(worksheet);
     if (freeze) extras.freeze = freeze;
@@ -185,7 +186,7 @@ const readSheetExtras = (worksheet: ExcelJS.Worksheet): ExcelJsSheetExtras => {
     return extras;
 };
 
-const applyRowHeight = (rows: RowMap, ri: number, excelRow: ExcelJS.Row) => {
+const applyRowHeight = (rows: RowMap, ri: number, excelRow: ExcelTypes.Row) => {
     if (excelRow.height == null) return;
     const px = excelRowHeightToPx(excelRow.height);
     if (Math.abs(px - DEFAULT_ROW_HEIGHT_PX) < 1) return;
@@ -218,7 +219,7 @@ const readWorkbookSortStateXml = async (buffer: ArrayBuffer) => {
     return entries;
 };
 
-const convertExcelJsWorksheet = (worksheet: ExcelJS.Worksheet, workbook: ExcelJS.Workbook): Pick<SheetData, 'rows' | 'cols' | 'styles' | 'merges' | 'freeze' | 'autofilter' | 'hyperlinks' | 'validations' | 'sheetProtection' | 'images' | 'backgroundImage'> => {
+const convertExcelJsWorksheet = (worksheet: ExcelTypes.Worksheet, workbook: ExcelTypes.Workbook): Pick<SheetData, 'rows' | 'cols' | 'styles' | 'merges' | 'freeze' | 'autofilter' | 'hyperlinks' | 'validations' | 'sheetProtection' | 'images' | 'backgroundImage'> => {
     const rows: RowMap = {};
     const styleRegistry = new StyleRegistry();
     const hyperlinkParts: Record<string, { link: string; tooltip?: string }>[] = [];
@@ -308,7 +309,7 @@ const convertExcelJsWorksheet = (worksheet: ExcelJS.Worksheet, workbook: ExcelJS
 };
 
 const convertExcelJsWorkbook = (
-    workbook: ExcelJS.Workbook,
+    workbook: ExcelTypes.Workbook,
     sortStateXmlMap?: Map<number, ReturnType<typeof readWorksheetSortStateXml>>,
 ): ExcelData => {
     const sheets: SheetData[] = [];

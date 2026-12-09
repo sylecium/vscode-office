@@ -819,7 +819,6 @@ const exitSpecialBlockEdit = (vditor: IVditor, blockElement: HTMLElement) => {
         clearTimeout(vditor.wysiwyg.afterRenderTimeoutId);
         recordWysiwygHistory(vditor, {
             enableAddUndoStack: true,
-            enableHint: false,
             enableInput: true,
         });
         afterRenderEvent(vditor, {

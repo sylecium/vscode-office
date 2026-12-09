@@ -1,4 +1,3 @@
-import { IVditor } from "../../types";
 import {
     CODE_FONT_FAMILY_KEY,
     EDITOR_FONT_SIZE_DEFAULT,

@@ -68,8 +68,6 @@ export class MimeUtility {
                 return 'ascii';
             case 'utf-16le':
                 return 'utf16le';
-            case 'utf-16be':
-                return 'utf16be';
             default:
                 return 'utf8';
         }

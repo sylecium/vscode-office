@@ -14,7 +14,7 @@ export class RequestVariableHoverProvider implements HoverProvider {
 
         const { name, value, warning, error } = await RequestVariableProvider.Instance.get(fullPath, document);
         if (!error && !warning) {
-            const contents: MarkedString[] = [];
+            const contents: (MarkedString | MarkdownString)[] = [];
             if (value) {
                 contents.push(typeof value === 'string' ? value : { language: 'json', value: JSON.stringify(value, null, 2) });
             }

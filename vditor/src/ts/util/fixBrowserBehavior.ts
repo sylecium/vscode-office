@@ -1795,8 +1795,8 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
     let vscodeEditorData = "";
     if ("clipboardData" in event && event.clipboardData.types.includes("vscode-editor-data")) {
         vscodeEditorData = event.clipboardData.getData("vscode-editor-data");
-    } else if (event.dataTransfer?.types.includes("vscode-editor-data")) {
-        vscodeEditorData = event.dataTransfer.getData("vscode-editor-data");
+    } else if ((event as DragEvent).dataTransfer?.types.includes("vscode-editor-data")) {
+        vscodeEditorData = (event as DragEvent).dataTransfer.getData("vscode-editor-data");
     }
 
     const routed = routePasteClipboard(textHTML, textPlain, vscodeEditorData);

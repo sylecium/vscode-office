@@ -388,7 +388,7 @@ export class Spreadsheet {
         return this;
     }
 
-    getData(): SpreadsheetData[] {
+    getData(): SheetData[] {
         return this.datas.map(it => it.getData());
     }
 

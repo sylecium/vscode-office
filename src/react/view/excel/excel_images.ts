@@ -1,5 +1,7 @@
 import type * as ExcelJS from '@cweijan/exceljs';
 
+type AddImageBuffer = Extract<Parameters<ExcelJS.Workbook['addImage']>[0], { buffer: unknown }>['buffer'];
+
 export interface SheetImageAnchor {
     /** 0-based, may be fractional (offset within the cell) */
     col: number;
@@ -179,7 +181,7 @@ export function writeWorksheetImages(
     if (backgroundImage) {
         const bgBuffer = base64ToBytes(backgroundImage.base64);
         const bgId = workbook.addImage({
-            buffer: bgBuffer,
+            buffer: bgBuffer as unknown as AddImageBuffer,
             extension: backgroundImage.extension,
         });
         worksheet.addBackgroundImage(bgId);
@@ -189,10 +191,10 @@ export function writeWorksheetImages(
         const img = images[i];
         const buffer = base64ToBytes(img.base64);
         const imageId = workbook.addImage({
-            buffer,
+            buffer: buffer as unknown as AddImageBuffer,
             extension: img.extension,
         });
-        worksheet.addImage(imageId, buildExcelJsImageRange(img.anchor));
+        worksheet.addImage(imageId, buildExcelJsImageRange(img.anchor) as Parameters<ExcelJS.Worksheet['addImage']>[1]);
     }
 }
 

@@ -46,7 +46,6 @@ async function copyText(text: string): Promise<void> {
 export default function SettingsWidget({
     open, repo, remotes, loading, pullDefaults, fileHistorySplitLayout, onClose,
     onPullDefaultsChange, onFileHistorySplitLayoutChange, onAddRemote, onEditRemote, onDeleteRemote,
-    fetching, pulling, pushing,
 }: SettingsWidgetProps) {
     const [copiedRemoteName, setCopiedRemoteName] = useState<string | null>(null);
     const [showQuickSyncButton, setShowQuickSyncButton] = useState<boolean>(() => {

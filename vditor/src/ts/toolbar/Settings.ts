@@ -48,7 +48,7 @@ import {
 } from "../util/globalLocalStorageSettings";
 import {getCodeFontFamilyOptions} from "../util/fontFamilyOptions";
 
-const DROPDOWN_OPTIONS_MAP: Record<string, readonly { label: string; value: string }[] | (() => { label: string; value: string }[])> = {
+const DROPDOWN_OPTIONS_MAP: Record<string, readonly { label: string; value: string }[] | (() => readonly { label: string; value: string }[])> = {
     [FONT_FAMILY_KEY]: FONT_FAMILY_OPTIONS,
     [CODE_FONT_FAMILY_KEY]: getCodeFontFamilyOptions,
     [BOLD_COLOR_KEY]: getBoldColorOptions,

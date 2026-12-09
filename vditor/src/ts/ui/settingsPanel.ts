@@ -205,8 +205,6 @@ const PROVIDER_COLORS: Record<string, string> = {
     ark: "#4e6ef2",
     hunyuan: "#0052d9",
     tencent: "#0052d9",
-    qwen: "#6200ea",
-    dashscope: "#6200ea",
     tongyi: "#ff6a00",
     ernie: "#2932e1",
 };

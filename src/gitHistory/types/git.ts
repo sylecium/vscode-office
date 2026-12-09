@@ -1,5 +1,8 @@
 export const UNCOMMITTED = '*';
 
+/** Builders fill these immutable models in place before handing them out. */
+export type Mutable<T> = { -readonly [K in keyof T]: T[K] extends ReadonlyArray<infer U> ? U[] : T[K] };
+
 export interface GitCommitTag {
     readonly name: string;
     readonly annotated: boolean;

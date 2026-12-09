@@ -1,4 +1,5 @@
 import ExcelJS from '@cweijan/exceljs';
+import type * as ExcelTypes from '@cweijan/exceljs';
 import JSZip from 'jszip';
 import { handler } from "../../util/vscode";
 import * as XLSX from 'xlsx';
@@ -39,11 +40,11 @@ function pxToExcelColWidth(px: number) {
     return Math.max((px - 5) / 7, 0);
 }
 
-function setCellValue(cell: ExcelJS.Cell, cellData: CellData) {
+function setCellValue(cell: ExcelTypes.Cell, cellData: CellData) {
     const text = cellData.text ?? '';
     const source = cellData.source;
     if (source && source.text === text && !source.formula) {
-        cell.value = source.date ? new Date(source.value as number) : source.value as ExcelJS.CellValue;
+        cell.value = source.date ? new Date(source.value as number) : source.value as ExcelTypes.CellValue;
         return;
     }
     const editedDate = source?.date ? parseDateText(text) : undefined;
@@ -73,7 +74,7 @@ function setCellValue(cell: ExcelJS.Cell, cellData: CellData) {
     cell.value = text;
 }
 
-function applySheetMeta(worksheet: ExcelJS.Worksheet, sheetData: SheetData) {
+function applySheetMeta(worksheet: ExcelTypes.Worksheet, sheetData: SheetData) {
     if (sheetData.freeze) {
         const frozen = freezeExprToExcelView(sheetData.freeze);
         if (frozen) {
@@ -92,7 +93,7 @@ function applySheetMeta(worksheet: ExcelJS.Worksheet, sheetData: SheetData) {
     }
 }
 
-function writeRowHeights(worksheet: ExcelJS.Worksheet, rows: SheetData['rows']) {
+function writeRowHeights(worksheet: ExcelTypes.Worksheet, rows: SheetData['rows']) {
     if (!rows?.len) return;
     for (let ri = 0; ri < rows.len; ri += 1) {
         const row = rows[ri];
@@ -102,7 +103,7 @@ function writeRowHeights(worksheet: ExcelJS.Worksheet, rows: SheetData['rows']) 
     }
 }
 
-async function writeSheetToExcelJs(worksheet: ExcelJS.Worksheet, workbook: ExcelJS.Workbook, sheetData: SheetData) {
+async function writeSheetToExcelJs(worksheet: ExcelTypes.Worksheet, workbook: ExcelTypes.Workbook, sheetData: SheetData) {
     const { rows, cols, styles = [], merges = [], hyperlinks = {}, validations } = sheetData;
 
     if (cols?.len) {

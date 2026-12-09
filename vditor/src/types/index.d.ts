@@ -2,6 +2,8 @@ declare module "*.svg";
 
 declare module "*.png";
 
+declare module "save-svg-as-png";
+
 interface Window {
     VditorI18n: ITips;
 }
@@ -148,8 +150,8 @@ interface ILuteRender {
 }
 
 interface ILuteOptions extends IMarkdownConfig {
-    emojis: IObject;
-    emojiSite: string;
+    emojis?: IObject;
+    emojiSite?: string;
     headingAnchor: boolean;
     inlineMathDigit: boolean;
     lazyLoadImage?: string;

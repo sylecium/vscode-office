@@ -1,4 +1,4 @@
-import { exec } from 'child_process';
+import { exec, type ExecException } from 'child_process';
 import { access } from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -33,7 +33,7 @@ function findGitOnDarwin(): Promise<GitExecutable> {
             if (gitPath !== '/usr/bin/git') {
                 getGitExecutable(gitPath).then(resolve, reject);
             } else {
-                exec('xcode-select -p', (xcodeErr: NodeJS.ErrnoException | null) => {
+                exec('xcode-select -p', (xcodeErr: ExecException | null) => {
                     if (xcodeErr?.code === 2) reject();
                     else getGitExecutable(gitPath).then(resolve, reject);
                 });

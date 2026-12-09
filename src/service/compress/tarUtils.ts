@@ -9,7 +9,6 @@ function normalizeTarPath(path: string): string {
 
 function isTarDirectory(entry: ReadEntry): boolean {
     return entry.type === 'Directory'
-        || entry.type === '5'
         || entry.path.endsWith('/');
 }
 

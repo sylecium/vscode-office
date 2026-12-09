@@ -971,6 +971,7 @@
 	"scripts": {
 		"dev": "vite --mode=development",
 		"dev:web": "OFFICE_EXTENSION_TARGET=web vite --mode=development",
+		"typecheck": "tsc -p . && tsc -p src/react && tsc -p vditor",
 		"lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
 		"build": "vite build --mode=production",
 		"postinstall": "node scripts/patch-docx-icns.mjs",

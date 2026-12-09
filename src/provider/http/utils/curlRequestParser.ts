@@ -98,7 +98,7 @@ export class CurlRequestParser implements RequestParser {
 
         // parse header
         let headers: RequestHeaders = {};
-        let parsedHeaders = parsedArguments.H || parsedArguments.header;
+        let parsedHeaders = (parsedArguments.H || parsedArguments.header) as string | string[];
         if (parsedHeaders) {
             if (!Array.isArray(parsedHeaders)) {
                 parsedHeaders = [parsedHeaders];
@@ -107,19 +107,19 @@ export class CurlRequestParser implements RequestParser {
         }
 
         // parse cookie
-        const cookieString: string = parsedArguments.b || parsedArguments.cookie;
+        const cookieString = (parsedArguments.b || parsedArguments.cookie) as string;
         if (cookieString?.includes('=')) {
             // Doesn't support cookie jar
             headers['Cookie'] = cookieString;
         }
 
-        const user = parsedArguments.u || parsedArguments.user;
+        const user = (parsedArguments.u || parsedArguments.user) as string;
         if (user) {
             headers['Authorization'] = `Basic ${base64(user)}`;
         }
 
         // parse body
-        let body = parsedArguments.d || parsedArguments.data || parsedArguments['data-ascii'] || parsedArguments['data-binary'] || parsedArguments['data-raw'];
+        let body = (parsedArguments.d || parsedArguments.data || parsedArguments['data-ascii'] || parsedArguments['data-binary'] || parsedArguments['data-raw']) as string | string[] | fs.ReadStream;
         if (Array.isArray(body)) {
             body = body.join('&');
         }
@@ -144,7 +144,7 @@ export class CurlRequestParser implements RequestParser {
             method = body ? "POST" : "GET";
         }
 
-        return new HttpRequest(method, url, headers, body, body, name);
+        return new HttpRequest(method, url, headers, body, body as string, name);
     }
 
     private static mergeIntoSingleLine(text: string): string {

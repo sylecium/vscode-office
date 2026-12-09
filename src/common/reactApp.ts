@@ -7,6 +7,7 @@ interface ViewOption {
     route: string;
     fileName?: string;
     gitHistoryInit?: import('../gitHistory/util/gitHistoryInitPayload').GitHistoryEmbeddedInit;
+    gitHistorySettings?: { quickSyncButton: boolean };
 }
 
 export class ReactApp {

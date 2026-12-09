@@ -468,7 +468,7 @@ class Vditor {
         }
         const outlineEnable = getGlobalLocalStorageSetting<boolean>("outlineEnable");
         if (outlineEnable !== undefined) {
-            this.vditor.options.outline.enable = outlineEnable === true || outlineEnable === "true";
+            this.vditor.options.outline.enable = outlineEnable === true || (outlineEnable as unknown) === "true";
         }
         const settingsItem = this.vditor.toolbar.elements.settings;
         const panelElement = settingsItem?.querySelector(".vditor-hint") as HTMLElement | null;

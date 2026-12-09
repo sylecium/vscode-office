@@ -14,7 +14,7 @@ import type {
     LoadRepositoryRequest,
     LoadRepositoryResult,
 } from '../types/git';
-import { UNCOMMITTED } from '../types/git';
+import { UNCOMMITTED, type Mutable } from '../types/git';
 import type { GitExecutor } from './gitExecutor';
 import {
     findConfiguredRemote,
@@ -216,13 +216,14 @@ export class CommitService {
             }
         }
 
-        const commitNodes: GitCommit[] = [];
+        const commitNodes: Mutable<GitCommit>[] = [];
         const commitLookup: Record<string, number> = {};
 
         for (let i = 0; i < commits.length; i++) {
             commitLookup[commits[i].hash] = i;
             commitNodes.push({
                 ...commits[i],
+                parents: [...commits[i].parents],
                 heads: [],
                 tags: [],
                 remotes: [],
@@ -267,7 +268,7 @@ export class CommitService {
         for (let i = 0; i < refData.heads.length; i++) {
             const idx = commitLookup[refData.heads[i].hash];
             if (typeof idx === 'number') {
-                (commitNodes[idx] as { heads: string[] }).heads.push(refData.heads[i].name);
+                commitNodes[idx].heads.push(refData.heads[i].name);
             }
         }
 
@@ -275,7 +276,7 @@ export class CommitService {
             for (let i = 0; i < refData.tags.length; i++) {
                 const idx = commitLookup[refData.tags[i].hash];
                 if (typeof idx === 'number') {
-                    (commitNodes[idx] as { tags: GitCommit['tags'] }).tags.push({
+                    commitNodes[idx].tags.push({
                         name: refData.tags[i].name,
                         annotated: refData.tags[i].annotated,
                     });
@@ -291,7 +292,7 @@ export class CommitService {
                 const remote = slashIdx >= 0
                     ? findConfiguredRemote(name.substring(0, slashIdx), remotes)
                     : null;
-                (commitNodes[idx] as { remotes: GitCommit['remotes'] }).remotes.push({
+                commitNodes[idx].remotes.push({
                     name,
                     remote,
                 });
@@ -350,7 +351,7 @@ export class CommitService {
     }
 
     private applyOnCurrentBranchMembership(
-        commits: GitCommit[],
+        commits: Mutable<GitCommit>[],
         head: string | null,
         repo: string,
     ): Promise<void> {
@@ -386,8 +387,7 @@ export class CommitService {
             this.getDiffNameStatus(repo, fromCommit, commitHash),
             this.getDiffNumStat(repo, fromCommit, commitHash),
         ]).then(([details, nameStatus, numStat]) => {
-            details.fileChanges = generateFileChanges(nameStatus, numStat);
-            return { commitDetails: details, error: null };
+            return { commitDetails: { ...details, fileChanges: generateFileChanges(nameStatus, numStat) }, error: null };
         }).catch((errorMessage: string) => ({
             commitDetails: null,
             error: errorMessage,
@@ -462,7 +462,7 @@ export class CommitService {
         args.push('-d', '--head');
 
         return this.executor.spawn(args, repo, (stdout) => {
-            const refData: GitRefData = { head: null, heads: [], tags: [], remotes: [] };
+            const refData: Mutable<GitRefData> = { head: null, heads: [], tags: [], remotes: [] };
             const lines = stdout.split(EOL_REGEX);
             for (let i = 0; i < lines.length - 1; i++) {
                 const parts = lines[i].split(' ');
@@ -681,8 +681,7 @@ export class CommitService {
             trackedChanges,
             untrackedChanges,
         ]).then(([details, tracked, untracked]) => {
-            details.fileChanges = mergeFileChanges(tracked, untracked);
-            return { commitDetails: details, error: null };
+            return { commitDetails: { ...details, fileChanges: mergeFileChanges(tracked, untracked) }, error: null };
         }).catch((errorMessage: string) => ({
             commitDetails: null,
             error: errorMessage,
