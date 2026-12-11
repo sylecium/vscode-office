@@ -1,4 +1,4 @@
-import { exec, type ExecException } from 'child_process';
+import { exec, execFile, type ExecException } from 'child_process';
 import { access } from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -16,7 +16,7 @@ async function isExecutable(file: string): Promise<boolean> {
 
 async function getGitExecutable(path: string): Promise<GitExecutable> {
     return new Promise((resolve, reject) => {
-        exec(`"${path}" --version`, (err, stdout) => {
+        execFile(path, ['--version'], (err, stdout) => {
             if (err) return reject(err);
             const version = stdout.trim();
             if (!version.startsWith('git version')) return reject(new Error('Not a git executable'));

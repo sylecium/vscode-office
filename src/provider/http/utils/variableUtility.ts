@@ -1,5 +1,6 @@
 import { Position, Range, TextDocument } from 'vscode';
 import * as Constants from '../common/constants';
+import { escapeRegExp } from './misc';
 import { Selector } from './selector';
 
 export class VariableUtility {
@@ -106,7 +107,7 @@ export class VariableUtility {
 
     public static getFileVariableReferenceRanges(lines: string[], variable: string): Range[] {
         const locations: Range[] = [];
-        const regex = new RegExp(`{{${variable}}}`, 'g');
+        const regex = new RegExp(`{{${escapeRegExp(variable)}}}`, 'g');
         for (const [index, line] of lines.entries()) {
             if (Selector.isCommentLine(line)) {
                 continue;

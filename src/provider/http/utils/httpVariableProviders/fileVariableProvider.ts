@@ -3,6 +3,7 @@ import * as Constants from '../../common/constants';
 import { DocumentCache } from '../../models/documentCache';
 import { ResolveErrorMessage } from '../../models/httpVariableResolveResult';
 import { VariableType } from '../../models/types';
+import { escapeRegExp } from '../misc';
 import { EnvironmentVariableProvider } from './environmentVariableProvider';
 import { HttpVariable, HttpVariableProvider } from './httpVariableProvider';
 import { RequestVariableProvider } from './requestVariableProvider';
@@ -137,7 +138,7 @@ export class FileVariableProvider implements HttpVariableProvider {
             dependents!.forEach(d => {
                 const originalValue = variableMap.get(d);
                 const currentValue = originalValue!.replace(
-                    new RegExp(`{{\\s*${current}\\s*}}`, 'g'),
+                    new RegExp(`{{\\s*${escapeRegExp(current!)}\\s*}}`, 'g'),
                     variableMap.get(current!)!);
                 variableMap.set(d, currentValue);
                 const newCount = dependencyCount.get(d)! - 1;
