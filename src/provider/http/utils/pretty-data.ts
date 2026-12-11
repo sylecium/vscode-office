@@ -33,7 +33,7 @@ export class PrettyData {
         let deep = 0;
         let str = '';
 
-        for (const line of ar) {
+        for (const [index, line] of ar.entries()) {
             // start comment or <![CDATA[...]]> or <!DOCTYPE
             if (line.search(/<!/) > -1) {
                 str += this.shift[deep] + line;
@@ -45,8 +45,8 @@ export class PrettyData {
             } else if (line.search(/-->/) > -1 || line.search(/\]>/) > -1) {
                 str += line;
                 inComment = false;
-            } else if (/^<\w/.test(ar[ar.indexOf(line) - 1]) && /^<\/\w/.test(line) &&
-                /^<[\w:\-\.\,]+/.exec(ar[ar.indexOf(line) - 1])?.[0] === /^<\/[\w:\-\.\,]+/.exec(line)?.[0].replace('/', '')) {
+            } else if (/^<\w/.test(ar[index - 1]) && /^<\/\w/.test(line) &&
+                /^<[\w:\-\.\,]+/.exec(ar[index - 1])?.[0] === /^<\/[\w:\-\.\,]+/.exec(line)?.[0].replace('/', '')) {
                 str += line;
                 if (!inComment) deep--;
             } else if (line.search(/<\w/) > -1 && line.search(/<\//) === -1 && line.search(/\/>/) === -1) {

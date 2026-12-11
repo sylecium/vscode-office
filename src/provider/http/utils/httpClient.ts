@@ -1,4 +1,3 @@
-import { Agent } from 'https';
 import { RestClientSettings } from '../models/configurationSettings';
 import { HttpRequest } from '../models/httpRequest';
 import { HttpResponse } from '../models/httpResponse';
@@ -22,7 +21,6 @@ interface RequestOption {
 
 export class HttpClient {
     private readonly _settings = RestClientSettings.Instance;
-    private readonly _httpsAgent = new Agent({ rejectUnauthorized: false });
 
     public async send(
         httpRequest: HttpRequest,
@@ -44,8 +42,6 @@ export class HttpClient {
             body: body as BodyInit | undefined,
             redirect: this._settings.followRedirect ? 'follow' : 'manual',
             signal: httpRequest.signal,
-            // @ts-expect-error Node fetch supports https agent
-            agent: requestUrl.startsWith('https') ? this._httpsAgent : undefined,
         });
 
         if (httpRequest.isCancelled) {

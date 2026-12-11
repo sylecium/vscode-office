@@ -33,10 +33,10 @@ export default function FontViewer() {
         if (!font) return []
         const keys = Object.keys(font.glyphs.glyphs)
         if (!search) return keys
-        const pattern = new RegExp(search, 'i')
+        const query = search.toLowerCase()
         const filtered: string[] = []
         for (const key of keys) {
-            if (font.glyphs.glyphs[key].name.match(pattern)) {
+            if (font.glyphs.glyphs[key].name.toLowerCase().includes(query)) {
                 filtered.push(key)
             }
         }
