@@ -71,6 +71,17 @@
 	],
 	"main": "./out/extension.js",
 	"browser": "./out/extension.web.js",
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": "limited",
+			"description": "Workspace settings that choose the browser executable and its arguments for PDF export, or where pasted images are written, are ignored until the workspace is trusted.",
+			"restrictedConfigurations": [
+				"vscode-office.chromiumPath",
+				"vscode-office.puppeteerArgs",
+				"vscode-office.pasterImgPath"
+			]
+		}
+	},
 	"contributes": {
 		"themes": [
 			{
@@ -860,6 +871,7 @@
 				"properties": {
 					"vscode-office.chromiumPath": {
 						"type": "string",
+						"scope": "machine",
 						"description": "Chromium, Chrome or Edge executable used to export Markdown to PDF. Under WSL the Windows browser is detected automatically; set this if it is not."
 					},
 					"vscode-office.pdfFormat": {
@@ -870,6 +882,7 @@
 					},
 					"vscode-office.puppeteerArgs": {
 						"type": "array",
+						"scope": "machine",
 						"items": {
 							"type": "string"
 						},
@@ -975,7 +988,7 @@
 		"lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
 		"build": "vite build --mode=production",
 		"postinstall": "node scripts/patch-docx-icns.mjs",
-		"test": "node --test test/spreadsheet/roundtrip.test.mjs test/archive/extractTarget.test.mjs test/archive/tarEntries.test.mjs test/parquet/page.test.mjs test/markdown/documentSync.test.mjs test/markdown/externalWebviewSync.test.mjs test/markdown/historySchedule.test.mjs test/markdown/instantPreview.test.mjs test/markdown/guardLute.test.mjs test/markdown/gitDiff.test.mjs test/markdown/switchTarget.test.mjs test/markdown/yamlProperties.test.mjs test/markdown/webviewUri.test.mjs test/markdown/chromiumPaths.test.mjs test/markdown/docxTiff.test.mjs",
+		"test": "node --test test/spreadsheet/roundtrip.test.mjs test/archive/extractTarget.test.mjs test/archive/tarEntries.test.mjs test/parquet/page.test.mjs test/markdown/documentSync.test.mjs test/markdown/externalWebviewSync.test.mjs test/markdown/historySchedule.test.mjs test/markdown/instantPreview.test.mjs test/markdown/guardLute.test.mjs test/markdown/gitDiff.test.mjs test/markdown/switchTarget.test.mjs test/markdown/yamlProperties.test.mjs test/markdown/webviewUri.test.mjs test/markdown/chromiumPaths.test.mjs test/markdown/docxTiff.test.mjs test/gitHistory/gitArgs.test.mjs",
 		"package": "vsce package --no-dependencies",
 		"publish": "vsce publish --no-dependencies && ovsx publish --no-dependencies",
 		"vscode:prepublish": "npm run build"

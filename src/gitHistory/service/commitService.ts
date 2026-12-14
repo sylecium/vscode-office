@@ -706,7 +706,7 @@ export class CommitService {
 
     private getCommitDetailsBase(repo: string, commitHash: string): Promise<GitCommitDetails> {
         return this.executor.spawn(
-            ['-c', 'log.showSignature=false', 'show', '--quiet', commitHash, '--format=' + this.gitFormatCommitDetails],
+            ['-c', 'log.showSignature=false', 'show', '--quiet', commitHash, '--format=' + this.gitFormatCommitDetails, '--'],
             repo,
             (stdout) => {
                 const info = stdout.split(GIT_LOG_SEPARATOR);
@@ -731,6 +731,7 @@ export class CommitService {
         if (to !== undefined) {
             args.push(to);
         }
+        args.push('--');
         return this.executor.spawn(
             args,
             repo,
@@ -757,6 +758,7 @@ export class CommitService {
         if (to !== undefined) {
             args.push(to);
         }
+        args.push('--');
         return this.executor.spawn(
             args,
             repo,

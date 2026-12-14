@@ -25,7 +25,7 @@ export class ReactApp {
         const html = await this.readContent();
         const iconConfig = IconService.getInstance().getWebviewConfig(this.context, webview);
         // Sponsor banner disabled in this build: SponsorBar/Sponsor render nothing without sponsorBaseUrl.
-        webview.html = this.buildPath(html, webview)
+        webview.html = this.buildPath(this.withCsp(html, webview, option.route), webview)
             .replace(`{{configs}}`, JSON.stringify({
                 ...option,
                 ...iconConfig,
@@ -41,6 +41,27 @@ export class ReactApp {
             return data.replace(/(["'])\/(?=(?:@|src\/|index\.html\?))/g, `$1${devServerUrl}/`);
         }
         return readExtensionText(this.context, 'out', 'webview', 'index.html');
+    }
+
+    // The dev server needs inline scripts and a websocket for HMR, so the policy only applies to the built webview.
+    private static withCsp(html: string, webview: vscode.Webview, route: string): string {
+        if (this.IS_DEV) return html;
+        const { cspSource } = webview;
+        // heic2any (image viewer) builds functions at runtime; the woff2 decoder (font viewer) instantiates WebAssembly.
+        const scriptEval = route === 'image' ? ` 'unsafe-eval'` : route === 'font' ? ` 'wasm-unsafe-eval'` : '';
+        const csp = [
+            `default-src 'none'`,
+            `script-src ${cspSource}${scriptEval}`,
+            `style-src ${cspSource} blob: 'unsafe-inline'`,
+            `img-src ${cspSource} data: blob: https:`,
+            `font-src ${cspSource} data: blob:`,
+            `connect-src ${cspSource} blob: data:`,
+            `worker-src blob: ${cspSource}`,
+            `object-src 'none'`,
+            // <base href> points at the extension's webview URI, so 'none' would break every relative asset.
+            `base-uri ${cspSource}`,
+        ].join('; ');
+        return html.replace('<meta charset="UTF-8" />', `$&\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`);
     }
 
     private static buildPath(data: string, webview: vscode.Webview): string {

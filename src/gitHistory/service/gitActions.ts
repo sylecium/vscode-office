@@ -1,3 +1,5 @@
+import { openWebLink } from '@/common/openWebLink';
+import { assertGitRefName, assertNotGitOption } from './gitArgs';
 import type { GitExecutor } from './gitExecutor';
 import type { GitRemoteDetail, RemoteActionPayload, RemoteActionResult, RemoteWebUrl } from '../types/repoConfig';
 
@@ -139,6 +141,8 @@ export class GitActions {
         options?: { noFastForward?: boolean; squash?: boolean },
     ): Promise<string | null> {
         try {
+            assertGitRefName(remote, 'remote name');
+            assertGitRefName(branch, 'branch name');
             const pullArgs = ['pull'];
             if (options?.noFastForward) {
                 pullArgs.push('--no-ff');
@@ -161,6 +165,8 @@ export class GitActions {
         force = false,
     ): Promise<string | null> {
         try {
+            assertGitRefName(remote, 'remote name');
+            assertGitRefName(branch, 'branch name');
             const args = ['push'];
             if (force) {
                 args.push('--force-with-lease');
@@ -189,6 +195,10 @@ export class GitActions {
         options?: { noFastForward?: boolean; squash?: boolean },
     ): Promise<string | null> {
         try {
+            if (remote) {
+                assertGitRefName(remote, 'remote name');
+                assertGitRefName(branch, 'branch name');
+            }
             const dirty = await this.hasUncommittedChanges(repo);
             if (dirty) {
                 await this.executor.spawn(['add', '-A'], repo, () => null);
@@ -250,8 +260,7 @@ export class GitActions {
 
     async openRemoteUrl(url: string): Promise<string | null> {
         try {
-            const vscode = await import('vscode');
-            await vscode.env.openExternal(vscode.Uri.parse(url));
+            openWebLink(url);
             return null;
         } catch (e) {
             return e instanceof Error ? e.message : String(e);
@@ -311,6 +320,9 @@ export class GitActions {
         pushUrl?: string,
     ): Promise<RemoteActionResult> {
         try {
+            assertGitRefName(name, 'remote name');
+            assertNotGitOption(url, 'remote URL');
+            if (pushUrl?.trim()) assertNotGitOption(pushUrl.trim(), 'remote push URL');
             await this.executor.spawn(['remote', 'add', name, url], repo, () => null);
             if (pushUrl?.trim()) {
                 await this.executor.spawn(
@@ -336,6 +348,10 @@ export class GitActions {
         pushUrl?: string,
     ): Promise<RemoteActionResult> {
         try {
+            assertGitRefName(currentName, 'remote name');
+            assertGitRefName(newName, 'remote name');
+            assertNotGitOption(url, 'remote URL');
+            if (pushUrl?.trim()) assertNotGitOption(pushUrl.trim(), 'remote push URL');
             if (newName !== currentName) {
                 await this.executor.spawn(['remote', 'rename', currentName, newName], repo, () => null);
             }
@@ -366,6 +382,7 @@ export class GitActions {
 
     private async deleteRemote(repo: string, remoteName: string): Promise<RemoteActionResult> {
         try {
+            assertGitRefName(remoteName, 'remote name');
             await this.executor.spawn(['remote', 'remove', remoteName], repo, () => null);
             return { error: null, cancelled: false };
         } catch (e) {
