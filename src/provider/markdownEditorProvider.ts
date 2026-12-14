@@ -277,8 +277,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             this.countStatus.show()
         }).on("externalUpdate", e => {
             const updatedText = e.document.getText()?.replace(/\r/g, '');
-            // A clean document matches the disk, a dirty one holds unsaved edits.
-            if (!e.document.isDirty) diskBaseline = updatedText;
+            // A clean document matches the disk, a dirty one holds unsaved edits. VS Code reports the first change
+            // of our own writeback while the document is still clean, so those events must not move the baseline.
+            if (!e.document.isDirty && !documentSync.isWriting() && !documentSync.isWriteback(updatedText)) diskBaseline = updatedText;
             // A delayed writeback can arrive after the webview has already sent newer edits.
             // Echoing it back would replace the editor DOM and reset the cursor.
             if (documentSync.isWriteback(updatedText) || content == updatedText) return;

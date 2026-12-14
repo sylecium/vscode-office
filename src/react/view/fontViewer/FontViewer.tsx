@@ -7,6 +7,12 @@ import Sponsor from '../components/Sponsor'
 import './FontViewer.less'
 import { FontInfo, formatUnicode, loadFont, renderGlyphItem, renderGlyphPreview } from './fontViewerMain'
 
+// opentype.js 2 groups the name table by platform instead of exposing it directly.
+function fontName(font: any, key: string): string {
+    const names = font.names?.windows ?? font.names?.macintosh ?? font.names
+    return names?.[key]?.en ?? ''
+}
+
 /**
  * https://github.com/mathew-kurian/CharacterMap
  */
@@ -112,7 +118,7 @@ export default function FontViewer() {
                             <div><dt>Name</dt><dd>{glyph?.name || '-'}</dd></div>
                             <div>
                                 <dt>Class</dt>
-                                <dd>{glyph && font ? `${font.names.fontFamily.en}-${glyph.name}` : '-'}</dd>
+                                <dd>{glyph && font ? `${fontName(font, 'fontFamily')}-${glyph.name}` : '-'}</dd>
                             </div>
                         </div>
                     </Card>
@@ -123,10 +129,10 @@ export default function FontViewer() {
                                 <div><dt>Status</dt><dd>Waiting for font file…</dd></div>
                             ) : (
                                 <>
-                                    <div><dt>Family</dt><dd>{font.names.fontFamily.en}</dd></div>
-                                    <div><dt>Style</dt><dd>{font.names.fontSubfamily.en}</dd></div>
+                                    <div><dt>Family</dt><dd>{fontName(font, 'fontFamily')}</dd></div>
+                                    <div><dt>Style</dt><dd>{fontName(font, 'fontSubfamily')}</dd></div>
                                     <div><dt>Format</dt><dd>{font.outlinesFormat}</dd></div>
-                                    <div><dt>Version</dt><dd>{font.names.version.en}</dd></div>
+                                    <div><dt>Version</dt><dd>{fontName(font, 'version')}</dd></div>
                                 </>
                             )}
                         </div>
