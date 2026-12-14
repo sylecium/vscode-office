@@ -138,6 +138,11 @@ async function listSevenZipEntries(archivePath: string, password?: string, encod
         if (!info.Path) {
             continue;
         }
+        // 7z would materialize a symlink. Its target is not checked, so the entry is skipped.
+        const attributes = info.Attributes ?? '';
+        if (attributes.includes('_l') || attributes.startsWith('l')) {
+            continue;
+        }
 
         const path = info.Path.replace(/\\/g, '/');
         const isDirectory = info.Folder === '+'
