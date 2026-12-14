@@ -20,7 +20,11 @@ export class Handler {
                 await callback(content)
             } catch (error) {
                 Output.debug(error)
-                vscode.window.showErrorMessage(error.message)
+                const message = error instanceof Error ? error.message : String(error);
+                vscode.window.showErrorMessage(message);
+                if (event === 'save' || event === 'saveAs') {
+                    this.emit('saveError');
+                }
             }
         })
         return this;

@@ -234,6 +234,10 @@ function SvgViewerInner() {
             dirtyRef.current = false;
             setDirty(false);
         });
+        handler.on('saveError', () => {
+            dirtyRef.current = true;
+            setDirty(true);
+        });
     }, []);
 
     const updateContent = useCallback((value: string) => {

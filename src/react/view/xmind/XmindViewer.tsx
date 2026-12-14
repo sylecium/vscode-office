@@ -1,6 +1,6 @@
 import { MinusOutlined, MoonOutlined, PlusOutlined, SaveOutlined, SunOutlined } from '@ant-design/icons';
 import { Alert, Button, Layout, Spin, message } from 'antd';
-import MindElixir, { type MindElixirData, type MindElixirInstance } from 'mind-elixir';
+import MindElixir, { type MindElixirData } from 'mind-elixir';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { handler } from '../../util/vscode';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent';
@@ -14,22 +14,22 @@ const { Sider, Content } = Layout;
 const SIDER_WIDTH = 220;
 const ZOOM_STEP = 0.1;
 
-function attachScaleListener(mind: MindElixirInstance, onScale: (value: number) => void) {
+function attachScaleListener(mind: MindElixir, onScale: (value: number) => void) {
     mind.bus.addListener('scale', onScale);
     onScale(mind.scaleVal);
 }
 
-function detachScaleListener(mind: MindElixirInstance, onScale: (value: number) => void) {
+function detachScaleListener(mind: MindElixir, onScale: (value: number) => void) {
     mind.bus.removeListener('scale', onScale);
 }
 
-function detachOperationListener(mind: MindElixirInstance, onOperation: () => void) {
+function detachOperationListener(mind: MindElixir, onOperation: () => void) {
     mind.bus.removeListener('operation', onOperation);
 }
 
 export default function XmindViewer() {
     const mapRef = useRef<HTMLDivElement>(null);
-    const mindRef = useRef<MindElixirInstance | null>(null);
+    const mindRef = useRef<MindElixir | null>(null);
     const documentRef = useRef<XmindDocument | null>(null);
     const sheetsRef = useRef<XmindSheet[]>([]);
     const selectedIdRef = useRef<string | null>(null);
@@ -195,6 +195,8 @@ export default function XmindViewer() {
             setSaving(false);
             setDirty(false);
             message.success({ duration: 1.5, content: 'Saved' });
+        }).on('saveError', () => {
+            setSaving(false);
         }).emit('init');
 
         return () => {
