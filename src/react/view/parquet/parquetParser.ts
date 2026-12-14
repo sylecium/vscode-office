@@ -166,24 +166,71 @@ function normalizeParquetValue(value: unknown, type: BasicType): unknown {
         }
         return String(value);
     }
-    if (type == 'BOOLEAN') return Boolean(value);
+    if (type == 'BOOLEAN') {
+        if (typeof value !== 'boolean') throw new Error(`Invalid boolean value: ${String(value)}`);
+        return value;
+    }
     if (type == 'TIMESTAMP') {
         if (value instanceof Date) return value;
         const date = new Date(value as string | number);
-        return isNaN(date.getTime()) ? null : date;
+        if (isNaN(date.getTime())) throw new Error(`Invalid timestamp value: ${String(value)}`);
+        return date;
     }
     if (type == 'INT64') {
         if (typeof value === 'bigint') return value;
         return BigInt(Math.trunc(Number(value)));
     }
     if (type == 'INT32' || type == 'FLOAT' || type == 'DOUBLE') {
+        if (typeof value === 'number') return value;
         const number = Number(value);
-        return isNaN(number) ? null : number;
+        if (isNaN(number)) throw new Error(`Invalid number value: ${String(value)}`);
+        return number;
     }
     return String(value);
 }
 
-export function writeParquetBuffer(columns: ParquetColumnInfo[], rows: Record<string, unknown>[]): ArrayBuffer {
+/** The writer type that reproduces this flat column exactly, or undefined when a rewrite would alter it. */
+function reproducibleType(element: SchemaElement): BasicType | undefined {
+    const annotation = element.logical_type?.type ?? element.converted_type;
+    switch (element.type) {
+        case 'BOOLEAN': return annotation ? undefined : 'BOOLEAN';
+        case 'INT32': return annotation ? undefined : 'INT32';
+        case 'FLOAT': return annotation ? undefined : 'FLOAT';
+        case 'DOUBLE': return annotation ? undefined : 'DOUBLE';
+        case 'INT64':
+            if (!annotation) return 'INT64';
+            if (element.converted_type === 'TIMESTAMP_MILLIS') return 'TIMESTAMP';
+            return element.logical_type?.type === 'TIMESTAMP' && element.logical_type.unit === 'MILLIS' ? 'TIMESTAMP' : undefined;
+        case 'BYTE_ARRAY':
+            if (annotation === 'JSON') return 'JSON';
+            return annotation === 'STRING' || annotation === 'UTF8' ? 'STRING' : undefined;
+        default: return undefined;
+    }
+}
+
+/**
+ * Rewrite with the original schema: re-inferring it would turn a DOUBLE column of whole numbers into INT32.
+ * Refuses what the writer cannot reproduce, as a silent rewrite would destroy data.
+ */
+function writeWithSchema(schema: SchemaElement[], rows: Record<string, unknown>[]): ArrayBuffer {
+    const leaves = schema.slice(1);
+    if (leaves.some(element => element.num_children || element.repetition_type === 'REPEATED')) {
+        throw new Error('Saving is not supported for files with nested columns (list, struct or map): it would erase their values.');
+    }
+    const columnData: ColumnSource[] = leaves.map(element => {
+        const type = reproducibleType(element);
+        if (!type) {
+            throw new Error(`Saving is not supported: column "${element.name}" has type ${formatSchemaType(element)}, which cannot be rewritten without loss.`);
+        }
+        return { name: element.name, data: rows.map(row => normalizeParquetValue(row[element.name], type)) };
+    });
+    return parquetWriteBuffer({ columnData, schema });
+}
+
+export function writeParquetBuffer(columns: ParquetColumnInfo[], rows: Record<string, unknown>[], schema?: SchemaElement[]): ArrayBuffer {
+    if (schema) {
+        return writeWithSchema(schema, rows);
+    }
     const columnData: ColumnSource[] = [];
     for (const column of columns) {
         const values = rows.map(row => row[column.name]);

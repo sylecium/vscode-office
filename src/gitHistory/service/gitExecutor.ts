@@ -7,19 +7,57 @@ export const UNABLE_TO_FIND_GIT_MSG =
 
 const EOL_REGEX = /\r\n|\r|\n/;
 
+const DEFAULT_TIMEOUT_MS = 120_000;
+/** For commands that talk to a remote or run hooks (fetch, pull, push, checkout, commit...). */
+export const LONG_GIT_TIMEOUT_MS = 30 * 60_000;
+const MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
+
+export interface GitSpawnOptions {
+    /** Kills the process after this delay; 0 disables the timeout. Defaults to 120 s. */
+    timeoutMs?: number;
+    /** Written to the standard input of the process (e.g. for `--stdin`). */
+    input?: string;
+}
+
 function resolveSpawnOutput(
-    child: ReturnType<typeof spawn>
+    child: ReturnType<typeof spawn>,
+    options: GitSpawnOptions,
 ): Promise<[number | null, NodeJS.Signals | null, Buffer, Buffer, Error | null]> {
     return new Promise((resolve) => {
         const stdout: Buffer[] = [];
         const stderr: Buffer[] = [];
+        let size = 0;
         let error: Error | null = null;
-        child.stdout?.on('data', (chunk: Buffer) => stdout.push(chunk));
-        child.stderr?.on('data', (chunk: Buffer) => stderr.push(chunk));
-        child.on('error', (err) => { error = err; });
+        const fail = (err: Error) => {
+            error ??= err;
+            child.kill();
+            // A grandchild (hook, ssh) may keep the pipes open and delay 'close'.
+            child.stdout?.destroy();
+            child.stderr?.destroy();
+        };
+        const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+        const timer = timeoutMs > 0
+            ? setTimeout(() => fail(new Error(`Git command timed out after ${Math.round(timeoutMs / 1000)} s`)), timeoutMs)
+            : null;
+        const collect = (chunks: Buffer[]) => (chunk: Buffer) => {
+            if (error) return;
+            size += chunk.length;
+            if (size > MAX_OUTPUT_BYTES) {
+                return fail(new Error(`Git output exceeds ${MAX_OUTPUT_BYTES / 1024 / 1024} MB`));
+            }
+            chunks.push(chunk);
+        };
+        child.stdout?.on('data', collect(stdout));
+        child.stderr?.on('data', collect(stderr));
+        child.on('error', (err) => { error ??= err; });
         child.on('close', (code, signal) => {
+            if (timer) clearTimeout(timer);
             resolve([code, signal, Buffer.concat(stdout), Buffer.concat(stderr), error]);
         });
+        if (options.input !== undefined) {
+            child.stdin?.on('error', () => { /* git exited before reading everything */ });
+            child.stdin?.end(options.input);
+        }
     });
 }
 
@@ -93,11 +131,11 @@ export interface GitSpawnResult<T> {
 export class GitExecutor {
     constructor(private readonly gitExecutable: GitExecutable) { }
 
-    spawn<T>(args: string[], repo: string, resolveValue: (stdout: string) => T): Promise<T> {
-        return this.spawnWithWarning(args, repo, resolveValue).then((result) => result.value);
+    spawn<T>(args: string[], repo: string, resolveValue: (stdout: string) => T, options: GitSpawnOptions = {}): Promise<T> {
+        return this.spawnWithWarning(args, repo, resolveValue, options).then((result) => result.value);
     }
 
-    spawnWithWarning<T>(args: string[], repo: string, resolveValue: (stdout: string) => T): Promise<GitSpawnResult<T>> {
+    spawnWithWarning<T>(args: string[], repo: string, resolveValue: (stdout: string) => T, options: GitSpawnOptions = {}): Promise<GitSpawnResult<T>> {
         return new Promise((resolve, reject) => {
             // Force UTF-8 output encoding and disable path quoting for all git
             // commands to ensure non-ASCII characters (e.g. Chinese, Japanese,
@@ -107,7 +145,7 @@ export class GitExecutor {
                 cwd: repo,
                 env: process.env,
             });
-            resolveSpawnOutput(child).then(([code, signal, stdout, stderr, error]) => {
+            resolveSpawnOutput(child, options).then(([code, signal, stdout, stderr, error]) => {
                 if (error) return reject(getErrorMessage(error, stdout, stderr));
                 if (signal) return reject(`Git process killed by signal ${signal}`);
                 if (code !== 0) {

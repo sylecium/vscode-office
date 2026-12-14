@@ -1,5 +1,12 @@
 import type { GitActionPayload, GitActionResult } from '../types/gitActions';
 import { GitRepoCommands, type GitCommandResult } from '../service/gitRepoCommands';
+import {
+    assertGitHash,
+    assertGitRefName,
+    assertGitRefNames,
+    assertGitRevision,
+    assertGitStashSelector,
+} from '../service/gitArgs';
 
 const MUTATING_ACTIONS = new Set([
     'checkoutBranch', 'checkoutCommit', 'createBranch', 'deleteBranch', 'renameBranch',
@@ -8,11 +15,23 @@ const MUTATING_ACTIONS = new Set([
     'branchFromStash', 'pushStash', 'resetUncommitted', 'cleanUntracked',
 ]);
 
+function assertResetMode(mode: unknown): void {
+    if (mode !== 'soft' && mode !== 'mixed' && mode !== 'hard') {
+        throw new Error('Invalid reset mode');
+    }
+}
+
 export class GitActionHandler {
     constructor(private readonly commands: GitRepoCommands) { }
 
     async handle(payload: GitActionPayload): Promise<GitActionResult> {
-        const result = await this.dispatch(payload);
+        let result: GitCommandResult;
+        try {
+            this.validate(payload);
+            result = await this.dispatch(payload);
+        } catch (e) {
+            result = { error: e instanceof Error ? e.message : String(e), warning: null };
+        }
         return {
             error: result.error,
             warning: result.warning,
@@ -31,6 +50,75 @@ export class GitActionHandler {
             return false;
         }
         return true;
+    }
+
+    /** Rejects values that git could read as an option, before any command runs. */
+    private validate(payload: GitActionPayload): void {
+        switch (payload.action) {
+            case 'checkoutBranch':
+                assertGitRefName(payload.branch, 'branch name');
+                if (payload.remoteTracking) assertGitRefName(payload.remoteTracking, 'remote branch name');
+                break;
+            case 'checkoutCommit':
+            case 'cherryPick':
+            case 'revertCommit':
+                assertGitHash(payload.hash);
+                break;
+            case 'resetToCommit':
+                assertGitHash(payload.hash);
+                assertResetMode(payload.mode);
+                break;
+            case 'resetUncommitted':
+                assertResetMode(payload.mode);
+                break;
+            case 'createBranch':
+                assertGitRefName(payload.branchName, 'branch name');
+                assertGitHash(payload.hash);
+                break;
+            case 'deleteBranch':
+                assertGitRefName(payload.branch, 'branch name');
+                break;
+            case 'renameBranch':
+                assertGitRefName(payload.branch, 'branch name');
+                assertGitRefName(payload.newName, 'branch name');
+                break;
+            case 'deleteRemoteBranch':
+            case 'pullBranch':
+                assertGitRefName(payload.branch, 'branch name');
+                assertGitRefName(payload.remote, 'remote name');
+                break;
+            case 'pushBranch':
+                assertGitRefName(payload.branch, 'branch name');
+                if (payload.remote) assertGitRefName(payload.remote, 'remote name');
+                assertGitRefNames(payload.remotes, 'remote name');
+                break;
+            case 'merge':
+                assertGitRevision(payload.ref);
+                break;
+            case 'addTag':
+                assertGitRefName(payload.tagName, 'tag name');
+                assertGitHash(payload.hash);
+                if (payload.pushToRemote) assertGitRefName(payload.pushToRemote, 'remote name');
+                break;
+            case 'deleteTag':
+                assertGitRefName(payload.tag, 'tag name');
+                assertGitRefNames(payload.deleteFromRemotes, 'remote name');
+                break;
+            case 'pushTag':
+                assertGitRefName(payload.tag, 'tag name');
+                if (payload.remote) assertGitRefName(payload.remote, 'remote name');
+                assertGitRefNames(payload.remotes, 'remote name');
+                break;
+            case 'applyStash':
+            case 'popStash':
+            case 'dropStash':
+                assertGitStashSelector(payload.selector);
+                break;
+            case 'branchFromStash':
+                assertGitStashSelector(payload.selector);
+                assertGitRefName(payload.branchName, 'branch name');
+                break;
+        }
     }
 
     private async dispatch(payload: GitActionPayload): Promise<GitCommandResult> {

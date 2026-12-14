@@ -384,6 +384,9 @@ const buildStreamBody = (
 const toGeminiStreamUrl = (url: string): string =>
     url.replace(/:generateContent(\?|$)/, ":streamGenerateContent$1");
 
+const STREAM_IDLE_TIMEOUT_MS = 120_000;
+const MAX_STREAM_LINE_LENGTH = 10 * 1024 * 1024;
+
 /** Stream a custom AI call: each token is passed to onChunk, resolves once everything is received */
 export const streamCustomAI = async (options: StreamCustomAIOptions): Promise<void> => {
     const rawUrl = options.url?.trim();
@@ -396,40 +399,66 @@ export const streamCustomAI = async (options: StreamCustomAIOptions): Promise<vo
     const streamUrl = format === "gemini" ? toGeminiStreamUrl(request.url) : request.url;
     const streamBody = buildStreamBody(format, request.body as Record<string, unknown>);
 
-    const resp = await fetch(streamUrl, {
-        method: "POST",
-        headers: request.headers,
-        body: JSON.stringify(streamBody),
-        signal: options.signal,
-    });
+    // The caller's signal and the inactivity timeout both abort the same request.
+    const controller = new AbortController();
+    const abortFromCaller = () => controller.abort();
+    if (options.signal?.aborted) controller.abort();
+    options.signal?.addEventListener("abort", abortFromCaller, { once: true });
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const armTimeout = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { timedOut = true; controller.abort(); }, STREAM_IDLE_TIMEOUT_MS);
+    };
 
-    if (!resp.ok) {
-        const rawText = await resp.text().catch(() => "");
-        let data: any;
-        try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = {}; }
-        throw new Error(parseErrorMessage(data, resp.status, resp.statusText));
-    }
+    try {
+        armTimeout();
+        const resp = await fetch(streamUrl, {
+            method: "POST",
+            headers: request.headers,
+            body: JSON.stringify(streamBody),
+            signal: controller.signal,
+        });
 
-    const reader = resp.body?.getReader();
-    if (!reader) throw new Error("No response body.");
+        if (!resp.ok) {
+            const rawText = await resp.text().catch(() => "");
+            let data: any;
+            try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = {}; }
+            throw new Error(parseErrorMessage(data, resp.status, resp.statusText));
+        }
 
-    const decoder = new TextDecoder();
-    let buf = "";
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const line of lines) {
-            const chunk = parseStreamChunk(format, line);
+        const reader = resp.body?.getReader();
+        if (!reader) throw new Error("No response body.");
+
+        const decoder = new TextDecoder();
+        let buf = "";
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            armTimeout();
+            buf += decoder.decode(value, { stream: true });
+            const lines = buf.split("\n");
+            buf = lines.pop() ?? "";
+            if (buf.length > MAX_STREAM_LINE_LENGTH) {
+                await reader.cancel();
+                throw new Error("AI API stream line is too long.");
+            }
+            for (const line of lines) {
+                const chunk = parseStreamChunk(format, line);
+                if (chunk) options.onChunk(chunk);
+            }
+        }
+        // flush remaining buffer
+        if (buf.trim()) {
+            const chunk = parseStreamChunk(format, buf);
             if (chunk) options.onChunk(chunk);
         }
-    }
-    // flush remaining buffer
-    if (buf.trim()) {
-        const chunk = parseStreamChunk(format, buf);
-        if (chunk) options.onChunk(chunk);
+    } catch (error) {
+        if (timedOut) throw new Error(`AI API sent no data for ${STREAM_IDLE_TIMEOUT_MS / 1000} s.`);
+        throw error;
+    } finally {
+        clearTimeout(timer);
+        options.signal?.removeEventListener("abort", abortFromCaller);
     }
 };
 

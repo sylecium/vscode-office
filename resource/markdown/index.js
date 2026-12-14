@@ -16,6 +16,7 @@ handler.on("open", async (md) => {
     document.body.classList.add('is-web')
   }
   let editor;
+  let sentEdits = 0;
   const getMarkdownValue = createMarkdownValueReader(() => editor, workspaceBaseUrl);
   editor = new Vditor('vditor', {
     value: content,
@@ -90,6 +91,7 @@ handler.on("open", async (md) => {
       handler.emit('editViewerSettings', editor.exportViewerSettings())
     },
     input(content) {
+      sentEdits++;
       handler.emit("save", restoreWorkspaceBaseUrls(content, workspaceBaseUrl))
     },
     upload: {
@@ -168,6 +170,13 @@ handler.on("open", async (md) => {
       });
       handler.on("update", content => {
         if (document.querySelector("[data-type='yaml-front-matter'].vditor-code-block--cm .cm-editor.cm-focused")) {
+          return;
+        }
+        // Typing still waiting for a debounce is newer than this update: send it to the host
+        // and keep it, instead of replacing the editor and losing it.
+        const sentBefore = sentEdits;
+        editor.flushPendingInput();
+        if (sentEdits !== sentBefore) {
           return;
         }
         if (getMarkdownValue() === content) {

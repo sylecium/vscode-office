@@ -1,7 +1,20 @@
 import * as vscode from 'vscode';
 import { normalizeRepoPath } from '../util/repoPath';
 
-const FILE_CHANGE_REGEX = /(^\.git\/(config|index|HEAD|refs\/stash|refs\/heads\/.*|refs\/remotes\/.*|refs\/tags\/.*)$)|(^(?!\.git).*$)|(^\.git[^/]+$)/;
+const GIT_STATE_REGEX = /^(config|index|HEAD|packed-refs|refs\/stash|refs\/(heads|remotes|tags)\/.+)$/;
+const IGNORED_DIRS = new Set(['node_modules', 'out', 'dist', 'build', '.next', 'target', '__pycache__', '.venv', '.cache']);
+const REFRESH_DELAY_MS = 750;
+// A build or install touches thousands of files: wait longer for the storm to calm down.
+const BURST_EVENTS = 50;
+const BURST_REFRESH_DELAY_MS = 3000;
+
+/** Tells whether a path (relative to the repo, forward slashes) can change what the history shows. */
+export function isRelevantRepoPath(relativePath: string): boolean {
+    if (relativePath === '.git' || relativePath.startsWith('.git/')) {
+        return GIT_STATE_REGEX.test(relativePath.slice(5)) && !relativePath.endsWith('.lock');
+    }
+    return !relativePath.split('/').some((segment) => IGNORED_DIRS.has(segment));
+}
 
 /**
  * Watches a Git repository for file events and invokes a debounced callback.
@@ -12,6 +25,7 @@ export class RepoFileWatcher {
     private refreshTimeout: ReturnType<typeof setTimeout> | null = null;
     private muted = false;
     private resumeAt = 0;
+    private pendingEvents = 0;
 
     constructor(private readonly repoChangeCallback: () => void) { }
 
@@ -35,6 +49,7 @@ export class RepoFileWatcher {
             clearTimeout(this.refreshTimeout);
             this.refreshTimeout = null;
         }
+        this.pendingEvents = 0;
         this.repo = null;
     }
 
@@ -53,7 +68,7 @@ export class RepoFileWatcher {
         }
         const repoPrefix = normalizeRepoPath(this.repo) + '/';
         const relativePath = normalizeRepoPath(uri.fsPath).replace(repoPrefix, '');
-        if (!relativePath.match(FILE_CHANGE_REGEX)) {
+        if (!isRelevantRepoPath(relativePath)) {
             return;
         }
         if (Date.now() < this.resumeAt) {
@@ -62,9 +77,12 @@ export class RepoFileWatcher {
         if (this.refreshTimeout !== null) {
             clearTimeout(this.refreshTimeout);
         }
+        this.pendingEvents++;
+        const delay = this.pendingEvents > BURST_EVENTS ? BURST_REFRESH_DELAY_MS : REFRESH_DELAY_MS;
         this.refreshTimeout = setTimeout(() => {
             this.refreshTimeout = null;
+            this.pendingEvents = 0;
             this.repoChangeCallback();
-        }, 750);
+        }, delay);
     }
 }

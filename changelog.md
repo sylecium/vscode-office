@@ -1,5 +1,38 @@
 # Change log
 
+# 4.4.0 2026-12-14
+
+Performance:
+
+- The extension host bundle shrinks from 7.4 MB to 1.7 MB: the unused mermaid and axios packages are gone, and the export pipeline loads on first use.
+- The icon theme and the Git repository discovery load on first use, and activation events already declared by the contributions are removed.
+- Git History ignores build folders and git internals when watching the repository, no longer walks every commit of HEAD to grey out off-branch commits, and stops git commands that run past a timeout or an output cap.
+- The Git History view, HEIC and TIFF conversion load on demand, so other viewers no longer download them.
+- The class and image viewers no longer keep their webview alive while hidden.
+- The spreadsheet keeps at most 50 undo steps and releases its window listeners when it reloads.
+- The HTTP client caps a response at 200 MB, the AI client stops a stream that stays silent for 120 s, and request variables are released when their document closes.
+
+Security:
+
+- Text of a spreadsheet cell is no longer interpreted as HTML in the Excel editor.
+- The React viewers run under a Content Security Policy.
+- `chromiumPath` and `puppeteerArgs` can only be set by the user, not by a workspace, and `pasterImgPath` is ignored in untrusted workspaces.
+- The Git History view only writes its own setting, checks hashes and ref names before passing them to git, and opens links through the same scheme filter as the other viewers.
+
+Fixes:
+
+- Markdown: typing in two bursts without auto save no longer raises a false "changed on disk" warning that dropped the second burst. Closing one of two editors on the same file no longer unregisters the other, and an external update no longer replaces text still waiting to be sent.
+- Excel: the save button stays active when a write fails.
+- Office files, zip archives: saved through a temporary file and a rename, and an empty result is refused.
+- Parquet: saving keeps the original column types, and refuses files with list, struct or map columns instead of turning them into nulls.
+- The font viewer works again with opentype.js 2.
+- The image viewer and the Word editor build again after the dependency update.
+
+Development:
+
+- `vsce package` works again: `@types/vscode` matches `engines.vscode`.
+- `bun run typecheck` and `eslint` report nothing, and the test suite covers git argument validation, the markdown disk baseline, atomic writes and Parquet saves.
+
 # 4.3.7 2026-12-09
 
 Markdown Editor:

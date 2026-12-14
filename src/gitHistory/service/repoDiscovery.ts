@@ -37,7 +37,7 @@ async function getGitApi(): Promise<GitApi | null> {
 
 async function isGitRepo(dir: string, executor: GitExecutor): Promise<string | null> {
     const gitDir = path.join(dir, '.git');
-    if (!fs.existsSync(gitDir)) {
+    if (!await fs.promises.access(gitDir).then(() => true, () => false)) {
         return null;
     }
     return executor.repoRoot(dir);
@@ -61,7 +61,7 @@ async function searchReposInFolder(
 
     let entries: fs.Dirent[];
     try {
-        entries = fs.readdirSync(folder, { withFileTypes: true });
+        entries = await fs.promises.readdir(folder, { withFileTypes: true });
     } catch {
         return repos;
     }
@@ -128,6 +128,10 @@ export class RepoDiscovery {
     }
 
     private async refreshAndNotify(): Promise<string[]> {
+        // Without an open panel nobody reads the repos: every reader calls discover() first.
+        if (this.reposChangedListeners.length === 0) {
+            return this.repos;
+        }
         const repos = await this.discover();
         for (const listener of this.reposChangedListeners) {
             listener(repos);

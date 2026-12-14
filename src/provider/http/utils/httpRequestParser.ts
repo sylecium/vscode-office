@@ -4,7 +4,7 @@ import { Stream } from 'stream';
 import { RestClientSettings } from '../models/configurationSettings';
 import { FormParamEncodingStrategy } from '../models/types';
 import { HttpRequest } from '../models/httpRequest';
-import { RequestParser } from '../models/requestParser';
+import type { RequestParser } from '../models/requestParser';
 import { MimeUtility } from './mimeUtility';
 import { getContentType, getHeader, removeHeader, encodeUrl } from './misc';
 import { CombinedStream } from './combinedStream';

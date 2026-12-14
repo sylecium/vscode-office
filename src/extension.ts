@@ -14,16 +14,16 @@ import { activateHttp } from './provider/http';
 import { activateYaml } from './provider/yaml';
 import { activateXml } from './provider/xml';
 import { activateGitHistory } from './gitHistory/provider';
-import { IconService } from './service/icon/iconService';
 
 export async function activate(context: vscode.ExtensionContext) {
 	await Global.init(context);
-	await IconService.getInstance().init(context);
 	activateHttp(context);
 	activateYaml(context);
 	activateXml(context);
 	activateGitHistory(context);
 	const viewOption = { webviewOptions: { retainContextWhenHidden: true } };
+	// Read-only viewers that are cheap to rebuild: no need to keep their webview alive while hidden.
+	const readonlyViewOption = { webviewOptions: {} };
 	FileUtil.init(context)
 	ReactApp.init(context)
 	const markdownService = new MarkdownService(context);
@@ -40,8 +40,8 @@ export async function activate(context: vscode.ExtensionContext) {
 		vscode.window.registerCustomEditorProvider("cweijan.markdownViewer", markdownEditorProvider, viewOption),
 		vscode.window.registerCustomEditorProvider("cweijan.markdownPreview", markdownEditorProvider, viewOption),
 		archiveViewerInstance.bindCustomEditor(viewOption),
-		classViewerInstance.bindCustomEditor(viewOption),
-		...viewerInstance.bindCustomEditors(viewOption)
+		classViewerInstance.bindCustomEditor(readonlyViewOption),
+		...viewerInstance.bindCustomEditors(viewOption, readonlyViewOption)
 	);
 }
 

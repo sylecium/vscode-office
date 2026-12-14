@@ -270,6 +270,11 @@ export class Spreadsheet {
         }
     }
 
+    /** Removes the window listeners: call it before dropping the instance. */
+    destroy(): void {
+        (this.sheet as any).destroy();
+    }
+
     addSheet(name?: string, active = true): DataProxy {
         const n = name || `sheet${this.sheetIndex}`;
         const d = new DataProxy(n, this.options);

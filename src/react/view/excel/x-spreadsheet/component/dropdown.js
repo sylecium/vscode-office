@@ -44,7 +44,7 @@ export default class Dropdown extends Element {
   }
 
   setTitle(title) {
-    this.title.html(title);
+    this.title.text(title);
     this.hide();
   }
 

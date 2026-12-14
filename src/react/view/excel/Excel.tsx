@@ -280,7 +280,6 @@ function ExcelViewer() {
         try {
             warnIfCsvKeepsFirstSheet(extRef.current);
             notifyEncoding(await export_xlsx(spreadSheet, extRef.current, csvEncoding, undefined, csvDelimiter, csvLineEnding, csvTrailingNewline));
-            spreadSheet.setSaveEnabled(false);
         } catch (error) {
             console.error(`Failed to save Excel file: ${(error as Error).message}`);
         }
@@ -297,9 +296,6 @@ function ExcelViewer() {
             }
             if (await exportSaveAs(spreadSheet, fmt, csvEncodingRef.current, csvDelimiterRef.current, csvLineEndingRef.current, csvTrailingNewlineRef.current)) {
                 message.warning({ duration: 6, content: t('viewer.csvSavedAsUtf8') });
-            }
-            if (!readOnlyRef.current) {
-                spreadSheet.setSaveEnabled(false);
             }
         } catch (error) {
             console.error(`Failed to save Excel file: ${(error as Error).message}`);
@@ -358,6 +354,7 @@ function ExcelViewer() {
             csvTrailingNewlineRef.current = csvTrailingNewline ?? false;
             const viewRowLen = Math.max(maxLength ?? 0, MIN_VIEW_ROWS);
             const viewColLen = Math.max(maxCols ?? 0, MIN_VIEW_COLS);
+            spreadSheetRef.current?.destroy();
             container.innerHTML = '';
             const spreadSheet = new Spreadsheet(container, {
                 mode: fileReadOnly ? 'read' : 'edit',
@@ -461,6 +458,11 @@ function ExcelViewer() {
                 setLoading(false);
             });
         }).on("saveDone", () => {
+            // Only the host knows the write succeeded.
+            if (!readOnlyRef.current) spreadSheetRef.current?.setSaveEnabled(false);
+        }).on("saveError", () => {
+            // The host reports the error; the document is still unsaved.
+            if (!readOnlyRef.current) spreadSheetRef.current?.setSaveEnabled(true);
         }).emit("init")
 
         let themeTimer: ReturnType<typeof setTimeout>;
@@ -471,13 +473,14 @@ function ExcelViewer() {
         themeObserver.observe(document.head, { childList: true, subtree: true });
 
         return () => {
+            spreadSheetRef.current?.destroy();
             spreadSheetRef.current = null;
             setActiveSpreadsheet(null);
             setBottombarEl(null);
             themeObserver.disconnect();
             clearTimeout(themeTimer);
         };
-    }, [message, handleSave, handleSaveAs])
+    }, [message, handleSave, handleSaveAs, handleAutoFitColumns])
 
     return (
         <div className='excel-viewer'>

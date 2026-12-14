@@ -13,8 +13,12 @@ export function registerMarkdownWebview(uri: vscode.Uri, handler: Handler): void
     webviewHandlers.set(markdownUriKey(uri), handler);
 }
 
-export function unregisterMarkdownWebview(uri: vscode.Uri): void {
-    webviewHandlers.delete(markdownUriKey(uri));
+/** Another webview on the same file may have registered since: only remove the caller's own entry. */
+export function unregisterMarkdownWebview(uri: vscode.Uri, handler: Handler): void {
+    const key = markdownUriKey(uri);
+    if (webviewHandlers.get(key) === handler) {
+        webviewHandlers.delete(key);
+    }
 }
 
 export function getMarkdownWebviewHandler(uri: vscode.Uri): Handler | undefined {

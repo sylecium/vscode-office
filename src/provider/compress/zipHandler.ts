@@ -2,6 +2,7 @@ import { Output } from "@/common/Output";
 import { FileUtil } from "@/common/fileUtil";
 import { getFileSuffix } from '@/common/fileSuffix';
 import { Handler } from "@/common/handler";
+import { writeFileAtomic } from '@/common/workspaceFs';
 import { isZipPasswordError } from '@/service/compress/passwordUtils';
 import { parseJarInfo } from '@/service/compress/jarInfo';
 import { planExtractTarget, resolveContainedPath, revealExtractResult } from '@/service/compress/archiveUtils';
@@ -126,12 +127,12 @@ export async function handleZip(uri: Uri, handler: Handler) {
             const buf = await workspace.fs.readFile(fileUri) as Buffer;
             const prefix = currentDir ? `${currentDir}/` : '';
             await archive.addFile(`${prefix}${basename(fileUri.fsPath)}`, buf, filenameEncoding);
-            await workspace.fs.writeFile(uri, archive.toBuffer());
+            await writeFileAtomic(uri, archive.toBuffer());
             handler.emit('saveDone');
             handler.emit('zipChange');
         }).on('removeFile', async entryName => {
             await archive.removeFile(entryName, filenameEncoding);
-            await workspace.fs.writeFile(uri, archive.toBuffer());
+            await writeFileAtomic(uri, archive.toBuffer());
             handler.emit('saveDone');
             handler.emit('zipChange');
         });

@@ -28,6 +28,8 @@ const GIT_LOG_SEPARATOR = '---GIT_LOG_SEPARATOR---';
 const EOL_REGEX = /\r\n|\r|\n/;
 const INVALID_BRANCH_REGEXP = /^\(.* .*\)$/;
 const REMOTE_HEAD_BRANCH_REGEXP = /\/HEAD$/;
+// The author filter only lists authors of the most recent commits, so very large histories stay cheap.
+const MAX_AUTHOR_SCAN_COMMITS = 50000;
 const EMPTY_TREE_HASH = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
 export class CommitService {
@@ -333,21 +335,14 @@ export class CommitService {
         return finish(0);
     }
 
-    private getAncestorHashes(repo: string, head: string | null): Promise<Set<string>> {
-        if (!head) {
-            return Promise.resolve(new Set<string>());
-        }
-        return this.executor.spawn(['rev-list', head], repo, (stdout) => {
-            const ancestors = new Set<string>();
-            const lines = stdout.split(EOL_REGEX);
-            for (let i = 0; i < lines.length - 1; i++) {
-                const hash = lines[i].trim();
-                if (hash) {
-                    ancestors.add(hash);
-                }
-            }
-            return ancestors;
-        }).catch(() => new Set<string>());
+    /** Commits reachable from the given ones but not from HEAD: only the divergence is walked, not the whole history. */
+    private getOffBranchHashes(repo: string, head: string, hashes: string[]): Promise<Set<string>> {
+        return this.executor.spawn(
+            ['rev-list', '--stdin', '^' + head],
+            repo,
+            (stdout) => new Set(stdout.split(EOL_REGEX).filter((line) => line.length > 0)),
+            { input: hashes.join('\n') + '\n' },
+        ).catch(() => new Set<string>());
     }
 
     private applyOnCurrentBranchMembership(
@@ -355,16 +350,15 @@ export class CommitService {
         head: string | null,
         repo: string,
     ): Promise<void> {
-        return this.getAncestorHashes(repo, head).then((ancestors) => {
-            for (let i = 0; i < commits.length; i++) {
-                const commit = commits[i];
-                if (commit.hash === UNCOMMITTED || commit.stash !== null) {
-                    commits[i].onCurrentBranch = true;
-                } else if (!head) {
-                    commits[i].onCurrentBranch = true;
-                } else {
-                    commits[i].onCurrentBranch = ancestors.has(commit.hash);
-                }
+        const hashes = head
+            ? commits.filter((c) => c.hash !== UNCOMMITTED && c.stash === null).map((c) => c.hash)
+            : [];
+        const offBranch = hashes.length > 0
+            ? this.getOffBranchHashes(repo, head!, hashes)
+            : Promise.resolve(new Set<string>());
+        return offBranch.then((off) => {
+            for (const commit of commits) {
+                commit.onCurrentBranch = !off.has(commit.hash);
             }
         });
     }
@@ -569,6 +563,7 @@ export class CommitService {
             [
                 '-c', 'log.showSignature=false', 'log',
                 '--format=%aN',
+                '--max-count=' + MAX_AUTHOR_SCAN_COMMITS,
                 '--' + commitOrdering + '-order',
                 ...(onlyFollowFirstParent ? ['--first-parent'] : []),
                 ...(searchValue ? ['--grep=' + searchValue] : []),
@@ -706,7 +701,7 @@ export class CommitService {
 
     private getCommitDetailsBase(repo: string, commitHash: string): Promise<GitCommitDetails> {
         return this.executor.spawn(
-            ['-c', 'log.showSignature=false', 'show', '--quiet', commitHash, '--format=' + this.gitFormatCommitDetails],
+            ['-c', 'log.showSignature=false', 'show', '--quiet', commitHash, '--format=' + this.gitFormatCommitDetails, '--'],
             repo,
             (stdout) => {
                 const info = stdout.split(GIT_LOG_SEPARATOR);
@@ -731,6 +726,7 @@ export class CommitService {
         if (to !== undefined) {
             args.push(to);
         }
+        args.push('--');
         return this.executor.spawn(
             args,
             repo,
@@ -757,6 +753,7 @@ export class CommitService {
         if (to !== undefined) {
             args.push(to);
         }
+        args.push('--');
         return this.executor.spawn(
             args,
             repo,

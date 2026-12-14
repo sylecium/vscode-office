@@ -9,8 +9,10 @@ export function registerMarkdownFlush(key: string, flush: () => Promise<void>): 
     flushers.set(key, flush);
 }
 
-export function unregisterMarkdownFlush(key: string): void {
-    flushers.delete(key);
+export function unregisterMarkdownFlush(key: string, flush: () => Promise<void>): void {
+    if (flushers.get(key) === flush) {
+        flushers.delete(key);
+    }
 }
 
 function tabResource(tab: vscode.Tab): vscode.Uri | undefined {

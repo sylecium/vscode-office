@@ -75,7 +75,7 @@ function ParquetViewer() {
     const [fileInfo, setFileInfo] = useState<ParquetFileInfo | null>(null);
     const [pageRows, setPageRows] = useState<Record<string, unknown>[]>([]);
     const [page, setPage] = useState(0);
-    const [editTick, setEditTick] = useState(0);
+    const [edits, setEdits] = useState(() => new Map<number, Record<string, unknown>>());
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [editingRow, setEditingRow] = useState<number | null>(null);
@@ -87,7 +87,8 @@ function ParquetViewer() {
     const [vscodeTheme, setVscodeTheme] = useState(loadParquetVscodeTheme);
     const readOnlyRef = useRef(false);
     const fileInfoRef = useRef<ParquetFileInfo | null>(null);
-    const editsRef = useRef(new Map<number, Record<string, unknown>>());
+    // Mirrors `edits` for async handlers; the state drives rendering.
+    const editsRef = useRef(edits);
     const pageRequest = useRef(0);
     const loadedPage = useRef(-1);
     const dirtyRef = useRef(false);
@@ -103,10 +104,10 @@ function ParquetViewer() {
         const start = page * PAGE_SIZE;
         return pageRows.map((row, index) => ({
             ...row,
-            ...editsRef.current.get(start + index),
+            ...edits.get(start + index),
             key: `${page}-${index}`,
         }));
-    }, [editTick, page, pageRows]);
+    }, [edits, page, pageRows]);
 
     const toggleTheme = () => {
         setVscodeTheme((prev) => {
@@ -141,14 +142,13 @@ function ParquetViewer() {
                     const row = rows[index];
                     if (row) Object.assign(row, patch);
                 }
-                const buffer = writeParquetBuffer(info.columns, rows);
+                const buffer = writeParquetBuffer(info.columns, rows, info.metadata.schema);
                 handler.emit('save', [...new Uint8Array(buffer)]);
             } catch (e) {
                 savingRef.current = false;
                 setSaving(false);
-                const errMessage = e instanceof Error ? e.message : 'Failed to serialize parquet file';
-                setError(errMessage);
-                message.error(errMessage);
+                // Not setError: it would replace the table and hide the unsaved edits.
+                message.error(e instanceof Error ? e.message : 'Failed to serialize parquet file');
             }
         })();
     }, [message]);
@@ -179,9 +179,10 @@ function ParquetViewer() {
             cancelEdit();
             return;
         }
-        const prev = editsRef.current.get(rowIndex) ?? {};
-        editsRef.current.set(rowIndex, { ...prev, [column.name]: nextValue });
-        setEditTick((tick) => tick + 1);
+        const nextEdits = new Map(editsRef.current);
+        nextEdits.set(rowIndex, { ...nextEdits.get(rowIndex), [column.name]: nextValue });
+        editsRef.current = nextEdits;
+        setEdits(nextEdits);
         cancelEdit();
         markDirty();
     }, [cancelEdit, editValue, editingColumn, editingRow, markDirty, page, pageRows]);
@@ -192,7 +193,7 @@ function ParquetViewer() {
         setFileInfo(null);
         fileInfoRef.current = null;
         editsRef.current = new Map();
-        setEditTick((tick) => tick + 1);
+        setEdits(editsRef.current);
         setPageRows([]);
         loadedPage.current = 0;
         setPage(0);

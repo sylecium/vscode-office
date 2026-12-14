@@ -6,6 +6,7 @@ import { reopenInPlace, unsavedViewers } from '@/common/reopenEditor';
 import { isUriReadOnly } from '@/common/fileReadOnly';
 import { openWebLink } from '@/common/openWebLink';
 import { Uri, workspace } from 'vscode';
+import { writeFileAtomic } from '@/common/workspaceFs';
 import { emitFileOfficeOpen, emitVirtualOfficeOpen, isVirtualUri } from '@/provider/handlers/officeContent';
 
 const fileSaveTimes: Record<string, number> = {};
@@ -83,7 +84,7 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
                 return;
             }
             fileSaveTimes[uri.toString()] = Date.now();
-            await workspace.fs.writeFile(uri, res)
+            await writeFileAtomic(uri, res, { allowEmpty: typeof content === 'string' || /\.(csv|tsv)$/i.test(uri.path) });
             fileSaveTimes[uri.toString()] = Date.now();
             setDirty(handler, uri, false);
             handler.emit("saveDone")

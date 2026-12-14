@@ -1,4 +1,6 @@
-import type { GitExecutor } from './gitExecutor';
+import { openWebLink } from '@/common/openWebLink';
+import { assertGitRefName, assertNotGitOption } from './gitArgs';
+import { LONG_GIT_TIMEOUT_MS, type GitExecutor } from './gitExecutor';
 import type { GitRemoteDetail, RemoteActionPayload, RemoteActionResult, RemoteWebUrl } from '../types/repoConfig';
 
 export type { RemoteWebUrl };
@@ -125,7 +127,7 @@ export class GitActions {
 
     async fetchFromRemotes(repo: string): Promise<string | null> {
         try {
-            await this.executor.spawn(['fetch', '--all', '--prune'], repo, () => null);
+            await this.executor.spawn(['fetch', '--all', '--prune'], repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             return null;
         } catch (e) {
             return e instanceof Error ? e.message : String(e);
@@ -139,6 +141,8 @@ export class GitActions {
         options?: { noFastForward?: boolean; squash?: boolean },
     ): Promise<string | null> {
         try {
+            assertGitRefName(remote, 'remote name');
+            assertGitRefName(branch, 'branch name');
             const pullArgs = ['pull'];
             if (options?.noFastForward) {
                 pullArgs.push('--no-ff');
@@ -147,7 +151,7 @@ export class GitActions {
                 pullArgs.push('--squash');
             }
             pullArgs.push(remote, branch);
-            await this.executor.spawn(pullArgs, repo, () => null);
+            await this.executor.spawn(pullArgs, repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             return null;
         } catch (e) {
             return e instanceof Error ? e.message : String(e);
@@ -161,12 +165,14 @@ export class GitActions {
         force = false,
     ): Promise<string | null> {
         try {
+            assertGitRefName(remote, 'remote name');
+            assertGitRefName(branch, 'branch name');
             const args = ['push'];
             if (force) {
                 args.push('--force-with-lease');
             }
             args.push('-u', remote, branch);
-            await this.executor.spawn(args, repo, () => null);
+            await this.executor.spawn(args, repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             return null;
         } catch (e) {
             return e instanceof Error ? e.message : String(e);
@@ -189,12 +195,16 @@ export class GitActions {
         options?: { noFastForward?: boolean; squash?: boolean },
     ): Promise<string | null> {
         try {
+            if (remote) {
+                assertGitRefName(remote, 'remote name');
+                assertGitRefName(branch, 'branch name');
+            }
             const dirty = await this.hasUncommittedChanges(repo);
             if (dirty) {
-                await this.executor.spawn(['add', '-A'], repo, () => null);
+                await this.executor.spawn(['add', '-A'], repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
                 const message = commitMessage.trim() || 'Quick Sync';
                 try {
-                    await this.executor.spawn(['commit', '-m', message], repo, () => null);
+                    await this.executor.spawn(['commit', '-m', message], repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
                 } catch (e) {
                     const errorMessage = e instanceof Error ? e.message : String(e);
                     if (!/nothing to commit/i.test(errorMessage)) {
@@ -212,8 +222,8 @@ export class GitActions {
                     pullArgs.push('--squash');
                 }
                 pullArgs.push(remote, branch);
-                await this.executor.spawn(pullArgs, repo, () => null);
-                await this.executor.spawn(['push', remote, branch], repo, () => null);
+                await this.executor.spawn(pullArgs, repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
+                await this.executor.spawn(['push', remote, branch], repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             }
             return null;
         } catch (e) {
@@ -250,8 +260,7 @@ export class GitActions {
 
     async openRemoteUrl(url: string): Promise<string | null> {
         try {
-            const vscode = await import('vscode');
-            await vscode.env.openExternal(vscode.Uri.parse(url));
+            openWebLink(url);
             return null;
         } catch (e) {
             return e instanceof Error ? e.message : String(e);
@@ -311,6 +320,9 @@ export class GitActions {
         pushUrl?: string,
     ): Promise<RemoteActionResult> {
         try {
+            assertGitRefName(name, 'remote name');
+            assertNotGitOption(url, 'remote URL');
+            if (pushUrl?.trim()) assertNotGitOption(pushUrl.trim(), 'remote push URL');
             await this.executor.spawn(['remote', 'add', name, url], repo, () => null);
             if (pushUrl?.trim()) {
                 await this.executor.spawn(
@@ -336,6 +348,10 @@ export class GitActions {
         pushUrl?: string,
     ): Promise<RemoteActionResult> {
         try {
+            assertGitRefName(currentName, 'remote name');
+            assertGitRefName(newName, 'remote name');
+            assertNotGitOption(url, 'remote URL');
+            if (pushUrl?.trim()) assertNotGitOption(pushUrl.trim(), 'remote push URL');
             if (newName !== currentName) {
                 await this.executor.spawn(['remote', 'rename', currentName, newName], repo, () => null);
             }
@@ -366,6 +382,7 @@ export class GitActions {
 
     private async deleteRemote(repo: string, remoteName: string): Promise<RemoteActionResult> {
         try {
+            assertGitRefName(remoteName, 'remote name');
             await this.executor.spawn(['remote', 'remove', remoteName], repo, () => null);
             return { error: null, cancelled: false };
         } catch (e) {

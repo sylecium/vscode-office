@@ -30,7 +30,7 @@ import Item from './item';
 
 import { h } from '../element';
 import { cssPrefix } from '../../config';
-import { bind } from '../event';
+import { bind, unbind } from '../event';
 
 function buildDivider() {
   return h('div', `${cssPrefix}-toolbar-divider`);
@@ -225,9 +225,17 @@ export default class Toolbar {
         initBtns2.call(this);
         moreResize.call(this);
       }, 0);
-      bind(window, 'resize', () => {
+      this.onWindowResize = () => {
         moreResize.call(this);
-      });
+      };
+      bind(window, 'resize', this.onWindowResize);
+    }
+  }
+
+  destroy() {
+    if (this.onWindowResize) {
+      unbind(window, 'resize', this.onWindowResize);
+      this.onWindowResize = null;
     }
   }
 

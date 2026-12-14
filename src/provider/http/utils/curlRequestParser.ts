@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import { RequestHeaders } from '../models/types';
 import { RestClientSettings } from '../models/configurationSettings';
 import { HttpRequest } from '../models/httpRequest';
-import { RequestParser } from '../models/requestParser';
+import type { RequestParser } from '../models/requestParser';
 import { base64, hasHeader } from './misc';
 import { parseRequestHeaders, resolveRequestBodyPath } from './requestParserUtil';
 

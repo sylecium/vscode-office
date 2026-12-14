@@ -10,6 +10,7 @@ import type { GitActionPayload } from '../types/gitActions';
 import type { RemoteActionPayload } from '../types/repoConfig';
 import type { LoadCommitsPayload, LoadRepoInfoPayload, CommitDetailsPayload } from '../types/messages';
 import type { LoadRepositoryRequest } from '../types/git';
+import { UNCOMMITTED } from '../types/git';
 import { buildGitHistoryInitPayload } from '../util/gitHistoryInitPayload';
 import { GitActionHandler } from './gitActionHandler';
 import {
@@ -17,6 +18,8 @@ import {
     type FileHistorySplitLayout,
 } from '../util/gitHistoryPreferences';
 import { Global } from '@/common/global';
+import { openWebLink } from '@/common/openWebLink';
+import { assertGitHash, assertGitRefNames, isUpdatableConfigKey } from '../service/gitArgs';
 
 const DEFAULT_MAX_COMMITS = 300;
 
@@ -106,12 +109,7 @@ export class MessageRouter {
                     ['cweijan.vscode-database-client2'],
                 );
             }))
-            .on('openExternal', this.wrapHandler((content) => {
-                const url = typeof content === 'string' ? content : '';
-                if (url) {
-                    void vscode.env.openExternal(vscode.Uri.parse(url));
-                }
-            }))
+            .on('openExternal', this.wrapHandler((content) => openWebLink(content)))
             .on('editorLayoutSingle', this.wrapHandler(() => {
                 this.handler.panel.reveal(
                     this.handler.panel.viewColumn ?? vscode.ViewColumn.Active,
@@ -209,6 +207,9 @@ export class MessageRouter {
     }
 
     private async onLoadRepository(payload: LoadRepositoryRequest): Promise<void> {
+        if (this.rejectInvalid(() => assertGitRefNames(payload.branches, 'branch name'))) {
+            return;
+        }
         const refreshId = ++this.loadRepositoryId;
         const relPath = this.resolveRelPath(payload.repo, payload.relPath);
         const request = { ...payload, relPath };
@@ -258,10 +259,21 @@ export class MessageRouter {
 
     private async onUpdateConfig(payload: { key: string; value: unknown }): Promise<void> {
         const key = payload.key?.trim();
-        if (!key) {
+        if (!isUpdatableConfigKey(key)) {
             return;
         }
         await Global.updateConfig(key, payload.value);
+    }
+
+    /** Reports an invalid webview value through the regular error event; returns true when the request must stop. */
+    private rejectInvalid(check: () => void): boolean {
+        try {
+            check();
+            return false;
+        } catch (e) {
+            this.handler.emit('error', e instanceof Error ? e.message : String(e));
+            return true;
+        }
     }
 
     private async onLoadRepoInfo(payload: LoadRepoInfoPayload): Promise<void> {
@@ -310,6 +322,14 @@ export class MessageRouter {
     }
 
     private async onLoadCommits(payload: LoadCommitsPayload): Promise<void> {
+        if (this.rejectInvalid(() => {
+            assertGitRefNames(payload.branches, 'branch name');
+            for (const stash of payload.stashes ?? []) {
+                if (stash.baseHash) assertGitHash(stash.baseHash, 'stash base hash');
+            }
+        })) {
+            return;
+        }
         const refreshId = ++this.loadCommitsId;
         const relPath = this.resolveRelPath(payload.repo, payload.relPath);
         const data = await this.commitService.getCommits({
@@ -348,6 +368,25 @@ export class MessageRouter {
     }
 
     private async onCommitDetails(payload: CommitDetailsPayload): Promise<void> {
+        if (payload.commitHash !== UNCOMMITTED) {
+            try {
+                assertGitHash(payload.commitHash);
+                if (payload.stash) {
+                    if (payload.stash.baseHash) {
+                        assertGitHash(payload.stash.baseHash, 'stash base hash');
+                    }
+                    if (payload.stash.untrackedFilesHash) {
+                        assertGitHash(payload.stash.untrackedFilesHash, 'stash untracked hash');
+                    }
+                }
+            } catch (e) {
+                this.handler.emit('commitDetails', {
+                    commitDetails: null,
+                    error: e instanceof Error ? e.message : String(e),
+                });
+                return;
+            }
+        }
         const data = await this.commitService.getCommitDetails(
             payload.repo,
             payload.commitHash,
