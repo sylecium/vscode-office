@@ -28,6 +28,19 @@ import { openWebLink } from '@/common/openWebLink';
 import { registerGitDiff } from '@/service/markdown/gitDiff';
 import { registerMarkdownFlush, switchMarkdownEditor, unregisterMarkdownFlush } from '@/service/markdown/switchEditor';
 
+/** Disk text with LF endings, decoded like VS Code does for this file when the host can. */
+async function readDiskText(uri: vscode.Uri): Promise<string | undefined> {
+    try {
+        const bytes = await vscode.workspace.fs.readFile(uri);
+        const text = typeof vscode.workspace.decode === 'function'
+            ? await vscode.workspace.decode(bytes, { uri })
+            : new TextDecoder('utf-8').decode(bytes);
+        return text.replace(/\r/g, '');
+    } catch {
+        return undefined;
+    }
+}
+
 function getRuntimePlatform(): string {
     if (typeof process !== 'undefined' && process.platform) {
         return process.platform;
@@ -154,7 +167,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const webview = handler.panel.webview;
 
         let content = document.getText();
-        let diskBaseline = content.replace(/\r/g, '');
+        // Last content known to be on disk. An edit applied to the open document does not change it:
+        // only a save, a disk read or a clean document does. Unknown while a dirty document is restored.
+        let diskBaseline: string | undefined = document.isDirty ? undefined : content.replace(/\r/g, '');
+        if (diskBaseline === undefined) {
+            void readDiskText(uri).then(disk => { diskBaseline ??= disk; });
+        }
         const contextUri = extensionResource(this.context, 'resource', 'markdown');
         const rootPath = webview.asWebviewUri(contextUri).toString();
 
@@ -196,12 +214,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             }
             const nextContent = pendingDocumentSync;
             pendingDocumentSync = undefined;
-            let disk: string | undefined;
-            try {
-                disk = new TextDecoder('utf-8').decode(await vscode.workspace.fs.readFile(uri)).replace(/\r/g, '');
-            } catch {
-                disk = undefined;
-            }
+            const disk = await readDiskText(uri);
             if (diskConflictsWithEdit(disk, diskBaseline, nextContent)) {
                 const reload = i18n('ext.viewer.reload');
                 const choice = await vscode.window.showWarningMessage(
@@ -219,10 +232,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
                 }
                 return;
             }
-            const wrote = await documentSync.update(nextContent);
-            if (wrote !== false) {
-                diskBaseline = nextContent.replace(/\r/g, '');
-            }
+            await documentSync.update(nextContent);
         };
         const scheduleDocumentSync = (newContent: string) => {
             pendingDocumentSync = newContent;
@@ -239,11 +249,17 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         registerMarkdownFlush(flushKey, flushDocumentSync);
         const config = vscode.workspace.getConfiguration("vscode-office");
         registerMarkdownWebview(uri, handler);
+        const saveSubscription = vscode.workspace.onDidSaveTextDocument(saved => {
+            if (saved.uri.toString() === uri.toString()) {
+                diskBaseline = saved.getText().replace(/\r/g, '');
+            }
+        });
         handler.panel.onDidDispose(() => {
-            unregisterMarkdownFlush(flushKey);
+            saveSubscription.dispose();
+            unregisterMarkdownFlush(flushKey, flushDocumentSync);
             externalWebviewSync.dispose();
             void flushDocumentSync();
-            unregisterMarkdownWebview(uri);
+            unregisterMarkdownWebview(uri, handler);
         });
         handler.on("init", async () => {
             const viewerSettings = await ViewerSettingsService.loadForWebview();
@@ -261,23 +277,23 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             this.countStatus.show()
         }).on("externalUpdate", e => {
             const updatedText = e.document.getText()?.replace(/\r/g, '');
+            // A clean document matches the disk, a dirty one holds unsaved edits.
+            if (!e.document.isDirty) diskBaseline = updatedText;
             // A delayed writeback can arrive after the webview has already sent newer edits.
             // Echoing it back would replace the editor DOM and reset the cursor.
             if (documentSync.isWriteback(updatedText) || content == updatedText) return;
             content = updatedText;
-            diskBaseline = updatedText.replace(/\r/g, '');
             this.updateCount(content)
             externalWebviewSync.schedule(updatedText)
         }).on("fileChange", async () => {
             // The text document is not always reloaded when another process writes the file.
             if (pendingDocumentSync !== undefined || documentSync.isWriting()) return;
-            let disk: string;
-            try {
-                disk = new TextDecoder('utf-8').decode(await vscode.workspace.fs.readFile(uri)).replace(/\r/g, '');
-            } catch {
+            const disk = await readDiskText(uri);
+            if (disk === undefined) return;
+            if (disk === content || documentSync.isWriteback(disk)) {
+                diskBaseline = disk;
                 return;
             }
-            if (disk === content || documentSync.isWriteback(disk)) return;
             const openText = document.getText().replace(/\r/g, '');
             if (document.isDirty && openText !== disk) return;
             content = disk;

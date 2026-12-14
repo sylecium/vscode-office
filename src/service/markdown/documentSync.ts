@@ -1,8 +1,11 @@
 const normalizeMarkdown = (content: string) => content.replace(/\r/g, '');
 
-/** True when the file changed under an unsaved edit, so the edit must not replace it. */
-export function diskConflictsWithEdit(disk: string | undefined, baseline: string, next: string): boolean {
-    if (disk === undefined) return false;
+/**
+ * True when the file changed under an unsaved edit, so the edit must not replace it.
+ * The baseline is the last content known to be on disk, not the last edit applied to the open document.
+ */
+export function diskConflictsWithEdit(disk: string | undefined, baseline: string | undefined, next: string): boolean {
+    if (disk === undefined || baseline === undefined) return false;
     const onDisk = normalizeMarkdown(disk);
     return onDisk !== normalizeMarkdown(baseline) && onDisk !== normalizeMarkdown(next);
 }

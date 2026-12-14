@@ -141,14 +141,13 @@ function ParquetViewer() {
                     const row = rows[index];
                     if (row) Object.assign(row, patch);
                 }
-                const buffer = writeParquetBuffer(info.columns, rows);
+                const buffer = writeParquetBuffer(info.columns, rows, info.metadata.schema);
                 handler.emit('save', [...new Uint8Array(buffer)]);
             } catch (e) {
                 savingRef.current = false;
                 setSaving(false);
-                const errMessage = e instanceof Error ? e.message : 'Failed to serialize parquet file';
-                setError(errMessage);
-                message.error(errMessage);
+                // Not setError: it would replace the table and hide the unsaved edits.
+                message.error(e instanceof Error ? e.message : 'Failed to serialize parquet file');
             }
         })();
     }, [message]);
