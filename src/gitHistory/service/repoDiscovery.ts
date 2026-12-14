@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { repoPathKey } from '../util/repoPath';
+import { keepFolderPath, realRepoPathKey, repoPathKey } from '../util/repoPath';
 import type { GitExecutor } from './gitExecutor';
 
 const DEFAULT_MAX_DEPTH = 2;
@@ -40,7 +40,8 @@ async function isGitRepo(dir: string, executor: GitExecutor): Promise<string | n
     if (!await fs.promises.access(gitDir).then(() => true, () => false)) {
         return null;
     }
-    return executor.repoRoot(dir);
+    const root = await executor.repoRoot(dir);
+    return root && keepFolderPath(dir, root);
 }
 
 async function searchReposInFolder(
@@ -84,8 +85,8 @@ async function searchReposInFolder(
     return repos;
 }
 
-function addRepo(found: Map<string, string>, repoPath: string): void {
-    const key = repoPathKey(repoPath);
+async function addRepo(found: Map<string, string>, repoPath: string): Promise<void> {
+    const key = await realRepoPathKey(repoPath);
     if (!found.has(key)) {
         found.set(key, repoPath);
     }
@@ -141,15 +142,7 @@ export class RepoDiscovery {
 
     async discover(): Promise<string[]> {
         const found = new Map<string, string>();
-        const gitApi = await getGitApi();
-        if (gitApi) {
-            for (const repository of gitApi.repositories) {
-                if (repository.rootUri.scheme === 'file') {
-                    addRepo(found, repository.rootUri.fsPath);
-                }
-            }
-        }
-
+        // Workspace folders first: on a duplicate, their path (symlinks kept) wins over the git extension's.
         const folders = vscode.workspace.workspaceFolders ?? [];
         for (const folder of folders) {
             const repos = await searchReposInFolder(
@@ -158,7 +151,16 @@ export class RepoDiscovery {
                 DEFAULT_MAX_DEPTH,
             );
             for (const repo of repos) {
-                addRepo(found, repo);
+                await addRepo(found, repo);
+            }
+        }
+
+        const gitApi = await getGitApi();
+        if (gitApi) {
+            for (const repository of gitApi.repositories) {
+                if (repository.rootUri.scheme === 'file') {
+                    await addRepo(found, repository.rootUri.fsPath);
+                }
             }
         }
 

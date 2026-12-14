@@ -173,20 +173,32 @@ export default function XmindViewer() {
         }
     }, [destroyMind]);
 
+    /** Resolves to true once the file content went to the host. */
     const handleSave = useCallback(async () => {
         const doc = documentRef.current;
         if (!doc || saving) {
-            return;
+            return false;
         }
         try {
             setSaving(true);
             const content = await doc.export(syncCurrentSheet());
             handler.emit('save', [...content]);
+            return true;
         } catch (e) {
             setSaving(false);
             message.error(e instanceof Error ? e.message : 'Failed to save XMind file');
+            return false;
         }
     }, [saving, syncCurrentSheet]);
+
+    // VS Code asks for a save (Ctrl+S, closing a modified tab). The host waits for the save, or for a refusal.
+    useEffect(() => {
+        handler.on('requestSave', () => {
+            void handleSave().then((sent) => {
+                if (!sent) handler.emit('saveSkipped', 'The file was not saved.');
+            });
+        });
+    }, [handleSave]);
 
     useEffect(() => {
         handler.on('open', (payload) => {

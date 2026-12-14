@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { basename, join, parse } from 'path';
+import { basename, extname, join, parse } from 'path';
 import { Handler } from "@/common/handler";
 import { i18n } from '@/common/global';
 import { reopenInPlace, unsavedViewers } from '@/common/reopenEditor';
@@ -8,6 +8,7 @@ import { openWebLink } from '@/common/openWebLink';
 import { Uri, workspace } from 'vscode';
 import { writeFileAtomic } from '@/common/workspaceFs';
 import { emitFileOfficeOpen, emitVirtualOfficeOpen, isVirtualUri } from '@/provider/handlers/officeContent';
+import type { OfficeDocument } from '@/provider/officeDocument';
 
 const fileSaveTimes: Record<string, number> = {};
 const INTERNAL_SAVE_CHANGE_WINDOW_MS = 1500;
@@ -17,23 +18,42 @@ export function shouldSkipFileChange(uri: Uri): boolean {
     return !!(lastSaveTime && Date.now() - lastSaveTime < INTERNAL_SAVE_CHANGE_WINDOW_MS);
 }
 
-function setDirty(handler: Handler, uri: Uri, dirty: boolean) {
-    if (dirty) {
-        unsavedViewers.add(uri.toString());
-    } else {
-        unsavedViewers.delete(uri.toString());
-    }
-    const panel = handler.panel;
-    const fileName = basename(uri.fsPath);
-    panel.title = dirty ? `${fileName}*` : fileName;
-    if (dirty) {
-        void vscode.commands.executeCommand('workbench.action.keepEditor');
-    }
+/** A revert or a reload starts from the disk, so the write that just happened must not hide it. */
+export function forgetOwnSave(uri: Uri) {
+    delete fileSaveTimes[uri.toString()];
 }
 
-export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOpen?: boolean }) {
+function setDirty(uri: Uri, dirty: boolean, document?: OfficeDocument) {
+    if (!dirty) {
+        unsavedViewers.delete(uri.toString());
+        return;
+    }
+    // One content change is enough for VS Code to show the document as modified.
+    if (!unsavedViewers.has(uri.toString())) {
+        document?.markDirty();
+    }
+    unsavedViewers.add(uri.toString());
+    void vscode.commands.executeCommand('workbench.action.keepEditor');
+}
+
+interface SaveContent {
+    bytes: Uint8Array;
+    allowEmpty: boolean;
+}
+
+interface SaveRequest {
+    resolve(content: SaveContent | undefined): void;
+    reject(error: Error): void;
+}
+
+export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOpen?: boolean; document?: OfficeDocument }) {
+    const document = options?.document;
     let readOnly = false;
     let askingToReload = false;
+    // Serialization asked by VS Code (save, save as) and waiting for the webview to answer.
+    let request: SaveRequest | undefined;
+    // Content of the viewer's own Save button, waiting for VS Code to call saveCustomDocument.
+    let prepared: SaveContent | undefined;
     const reload = async () => {
         if (shouldSkipFileChange(uri) || askingToReload) {
             return;
@@ -44,7 +64,12 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             const choice = await vscode.window.showWarningMessage(i18n('ext.viewer.changedOnDisk', basename(uri.fsPath)), action);
             askingToReload = false;
             if (choice !== action) return;
-            setDirty(handler, uri, false);
+            // Only a revert clears the modified mark of VS Code, and it works on the active editor.
+            if (document && handler.panel.active) {
+                await vscode.commands.executeCommand('workbench.action.files.revert');
+            }
+            // The revert already reloaded the viewer.
+            if (!unsavedViewers.delete(uri.toString())) return;
         }
         await send();
     };
@@ -69,27 +94,93 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
         })
     if (!options?.skipOpen) {
         events.on("init", () => {
-            setDirty(handler, uri, false);
+            setDirty(uri, false);
             void send();
         }).on("fileChange", () => { void reload(); })
     }
-    events
-        .on("change", () => {
-            setDirty(handler, uri, true);
-        })
-        .on("save", async (content) => {
-            const res = Array.isArray(content) ? new Uint8Array(content) : new TextEncoder().encode(content)
-            if (readOnly) {
-                handler.emit('saveAs', { content: [...res] });
+    const answerRequest = (content?: SaveContent, error?: Error) => {
+        const pending = request;
+        request = undefined;
+        if (error) pending?.reject(error);
+        else pending?.resolve(content);
+    };
+    const write = async ({ bytes, allowEmpty }: SaveContent) => {
+        fileSaveTimes[uri.toString()] = Date.now();
+        await writeFileAtomic(uri, bytes, { allowEmpty });
+        fileSaveTimes[uri.toString()] = Date.now();
+        unsavedViewers.delete(uri.toString());
+        handler.emit("saveDone")
+    };
+    if (document) {
+        // Resolves with undefined when the webview has nothing to write, and rejects when it refuses or fails.
+        const requestContent = (cancellation: vscode.CancellationToken) => new Promise<SaveContent | undefined>((resolve, reject) => {
+            if (request) {
+                reject(new Error('A save is already in progress.'));
                 return;
             }
-            fileSaveTimes[uri.toString()] = Date.now();
-            await writeFileAtomic(uri, res, { allowEmpty: typeof content === 'string' || /\.(csv|tsv)$/i.test(uri.path) });
-            fileSaveTimes[uri.toString()] = Date.now();
-            setDirty(handler, uri, false);
-            handler.emit("saveDone")
+            const pending = request = { resolve, reject };
+            cancellation.onCancellationRequested(() => {
+                if (request === pending) answerRequest(undefined, new Error('Save cancelled.'));
+            });
+            handler.emit('requestSave');
+        });
+        document.save = async (cancellation) => {
+            const content = prepared ?? await requestContent(cancellation);
+            prepared = undefined;
+            if (!content) return;
+            try {
+                await write(content);
+            } catch (error) {
+                handler.emit('saveError');
+                throw error;
+            }
+        };
+        document.saveAs = async (destination, cancellation) => {
+            // The bytes come from the webview in the format of the open file, so another extension would corrupt the copy.
+            if (extname(destination.path).toLowerCase() !== extname(uri.path).toLowerCase()) {
+                throw new Error('Use the Save As button of the viewer to save in another format.');
+            }
+            const content = readOnly ? undefined : await requestContent(cancellation);
+            const bytes = content?.bytes ?? await workspace.fs.readFile(uri);
+            await writeFileAtomic(destination, bytes, { allowEmpty: true });
+        };
+        // The viewers reload on an open event, the svg one answers itself.
+        if (!options?.skipOpen) {
+            document.revert = async () => {
+                forgetOwnSave(uri);
+                await send();
+            };
+        }
+    }
+    events
+        .on("change", () => {
+            setDirty(uri, true, document);
+        })
+        .on("save", async (content) => {
+            const saved: SaveContent = {
+                bytes: Array.isArray(content) ? new Uint8Array(content) : new TextEncoder().encode(content),
+                allowEmpty: typeof content === 'string' || /\.(csv|tsv)$/i.test(uri.path),
+            };
+            if (readOnly) {
+                handler.emit('saveAs', { content: [...saved.bytes] });
+                return;
+            }
+            if (request) {
+                answerRequest(saved);
+                return;
+            }
+            if (document && handler.panel.active) {
+                // Saving through VS Code is the only way to clear its modified mark. An inactive panel is not the
+                // editor the save command targets, so it keeps the direct write below.
+                prepared = saved;
+                await vscode.commands.executeCommand('workbench.action.files.save');
+                if (!prepared) return;
+                prepared = undefined;
+            }
+            await write(saved);
         })
         .on("saveAs", async (payload: { content: number[], ext?: string }) => {
+            answerRequest(undefined, new Error('The file was saved under another name.'));
             const res = new Uint8Array(payload.content);
             const ext = (payload.ext ?? 'xlsx').toLowerCase();
             const { dir, name } = parse(uri.fsPath);
@@ -116,7 +207,6 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             fileSaveTimes[target.toString()] = Date.now();
             await workspace.fs.writeFile(target, res);
             fileSaveTimes[target.toString()] = Date.now();
-            setDirty(handler, uri, false);
             handler.emit("saveDone");
             await vscode.commands.executeCommand('vscode.openWith', target, 'cweijan.officeViewer');
         })
@@ -132,6 +222,7 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             openWebLink(url);
         })
         .on('dispose', () => {
+            answerRequest(undefined, new Error('The viewer was closed.'));
             delete fileSaveTimes[uri.toString()];
             unsavedViewers.delete(uri.toString());
         })

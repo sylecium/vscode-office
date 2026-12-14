@@ -81,13 +81,26 @@ export default function Word() {
         handler.emit("save", content);
     }, []);
 
+    /** Resolves to true once the file content went to the host. */
     const handleSave = useCallback(async () => {
         const buffer = await editorRef.current?.save();
         if (!buffer) {
-            return;
+            return false;
         }
         emitSave(buffer);
+        return true;
     }, [emitSave]);
+
+    // VS Code asks for a save (Ctrl+S, closing a modified tab). The host waits for the save, or for a refusal.
+    useEffect(() => {
+        handler.on('requestSave', () => {
+            void handleSave().then((sent) => {
+                if (!sent) handler.emit('saveSkipped', 'The file was not saved.');
+            }, (e) => {
+                handler.emit('saveSkipped', e instanceof Error ? e.message : 'The file was not saved.');
+            });
+        });
+    }, [handleSave]);
 
     const loadDocument = useCallback(async (payload: WordOpenPayload) => {
         setLoading(true);

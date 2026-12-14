@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { build } from 'esbuild';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const stub = `
 export const FileType = { File: 1, Directory: 2, SymbolicLink: 64 };
@@ -21,7 +24,7 @@ const { outputFiles } = await build({
     bundle: true,
     write: false,
     format: 'esm',
-    platform: 'neutral',
+    platform: 'node',
     plugins: [{
         name: 'vscode-stub',
         setup(b) {
@@ -97,4 +100,16 @@ test('a symbolic link is written in place', async () => {
     await writeFileAtomic({ path: '/d/link.zip' }, new Uint8Array([9]));
     assert.deepEqual([...fs.files.keys()], ['/d/link.zip']);
     assert.deepEqual([...fs.files.get('/d/link.zip')], [9]);
+});
+
+test('a local file is replaced through the OS, keeps its permissions and leaves no temporary file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'atomic-'));
+    const target = join(dir, 'a.xlsx');
+    writeFileSync(target, 'old');
+    chmodSync(target, 0o640);
+    const { writeFileAtomic } = await load(createFs());
+    await writeFileAtomic({ scheme: 'file', fsPath: target, path: target }, new Uint8Array([65, 66]));
+    assert.equal(readFileSync(target, 'utf8'), 'AB');
+    assert.equal(statSync(target).mode & 0o777, 0o640);
+    assert.deepEqual(readdirSync(dir), ['a.xlsx']);
 });

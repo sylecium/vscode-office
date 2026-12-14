@@ -130,27 +130,28 @@ function ParquetViewer() {
         handler.emit('change');
     }, []);
 
-    const handleSave = useCallback(() => {
+    /** Resolves to true once the file content went to the host. */
+    const handleSave = useCallback(async () => {
         const info = fileInfoRef.current;
-        if (!info || !dirtyRef.current || savingRef.current || readOnlyRef.current) return;
+        if (!info || !dirtyRef.current || savingRef.current || readOnlyRef.current) return false;
         savingRef.current = true;
         setSaving(true);
-        void (async () => {
-            try {
-                const rows = await readAllParquetRows(info.file, info.metadata);
-                for (const [index, patch] of editsRef.current) {
-                    const row = rows[index];
-                    if (row) Object.assign(row, patch);
-                }
-                const buffer = writeParquetBuffer(info.columns, rows, info.metadata.schema);
-                handler.emit('save', [...new Uint8Array(buffer)]);
-            } catch (e) {
-                savingRef.current = false;
-                setSaving(false);
-                // Not setError: it would replace the table and hide the unsaved edits.
-                message.error(e instanceof Error ? e.message : 'Failed to serialize parquet file');
+        try {
+            const rows = await readAllParquetRows(info.file, info.metadata);
+            for (const [index, patch] of editsRef.current) {
+                const row = rows[index];
+                if (row) Object.assign(row, patch);
             }
-        })();
+            const buffer = writeParquetBuffer(info.columns, rows, info.metadata.schema);
+            handler.emit('save', [...new Uint8Array(buffer)]);
+            return true;
+        } catch (e) {
+            savingRef.current = false;
+            setSaving(false);
+            // Not setError: it would replace the table and hide the unsaved edits.
+            message.error(e instanceof Error ? e.message : 'Failed to serialize parquet file');
+            return false;
+        }
     }, [message]);
 
     const startEdit = useCallback((rowIndex: number, column: ParquetColumnInfo, value: unknown) => {
@@ -280,7 +281,7 @@ function ParquetViewer() {
         const onKeyDown = (event: KeyboardEvent) => {
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
             event.preventDefault();
-            handleSave();
+            void handleSave();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
@@ -303,6 +304,19 @@ function ParquetViewer() {
             })
             .emit('init');
     }, [loadParquet, message]);
+
+    // VS Code asks for a save; no answer value means there is nothing to write.
+    useEffect(() => {
+        handler.on('requestSave', () => {
+            if (!dirtyRef.current) {
+                handler.emit('saveSkipped');
+                return;
+            }
+            void handleSave().then((sent) => {
+                if (!sent) handler.emit('saveSkipped', 'The file was not saved.');
+            });
+        });
+    }, [handleSave]);
 
     useEffect(() => {
         const info = fileInfoRef.current;

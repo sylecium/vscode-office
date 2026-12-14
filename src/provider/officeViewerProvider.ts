@@ -6,30 +6,63 @@ import { Util } from '../common/util';
 import { handleImage, isImage } from './handlers/imageHandler';
 import { handleSvg } from './handlers/svgHandler';
 import { isVirtualUri, readUriText } from './handlers/officeContent';
-import { handleCommonEvent } from './compress/commonHandler';
+import { forgetOwnSave, handleCommonEvent } from './compress/commonHandler';
+import { OfficeDocument } from './officeDocument';
+import { unsavedViewers } from '@/common/reopenEditor';
 import { printDocxToPdf } from '@/service/docxPrint';
 import { extensionResource, getExtensionResourceRoots, readExtensionText } from '@/common/extensionResource';
 
 /**
  * support view office files
  */
-export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider {
+export class OfficeViewerProvider implements vscode.CustomEditorProvider<OfficeDocument> {
+
+	private readonly changeEmitter = new vscode.EventEmitter<vscode.CustomDocumentContentChangeEvent<OfficeDocument>>();
+	readonly onDidChangeCustomDocument = this.changeEmitter.event;
 
 	constructor(private context: vscode.ExtensionContext) { }
 
 	bindCustomEditors(viewOption: { webviewOptions: vscode.WebviewPanelOptions }, imageViewOption = viewOption) {
+		// VS Code routes a change event to every registration of a provider, so each view type gets its own instance.
+		const bind = (viewType: string, option: { webviewOptions: vscode.WebviewPanelOptions }) =>
+			vscode.window.registerCustomEditorProvider(viewType, new OfficeViewerProvider(this.context), { ...option, supportsMultipleEditorsPerDocument: false });
 		return [
-			vscode.window.registerCustomEditorProvider('cweijan.officeViewer', this, viewOption),
-			vscode.window.registerCustomEditorProvider('cweijan.htmlViewer', this, viewOption),
-			vscode.window.registerCustomEditorProvider('cweijan.imageViewer', this, imageViewOption),
-			vscode.window.registerCustomEditorProvider('cweijan.parquetViewer', this, viewOption),
+			bind('cweijan.officeViewer', viewOption),
+			bind('cweijan.htmlViewer', viewOption),
+			bind('cweijan.imageViewer', imageViewOption),
+			bind('cweijan.parquetViewer', viewOption),
 		];
 	}
 
-	public openCustomDocument(uri: vscode.Uri, openContext: vscode.CustomDocumentOpenContext, token: vscode.CancellationToken): vscode.CustomDocument | Thenable<vscode.CustomDocument> {
-		return { uri, dispose: (): void => { } };
+	public openCustomDocument(uri: vscode.Uri, openContext: vscode.CustomDocumentOpenContext, token: vscode.CancellationToken): OfficeDocument {
+		const document: OfficeDocument = new OfficeDocument(uri, () => this.changeEmitter.fire({ document }));
+		return document;
 	}
-	public resolveCustomEditor(document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel, token: vscode.CancellationToken): void | Thenable<void> {
+
+	public async saveCustomDocument(document: OfficeDocument, cancellation: vscode.CancellationToken): Promise<void> {
+		await document.save?.(cancellation);
+	}
+
+	public async saveCustomDocumentAs(document: OfficeDocument, destination: vscode.Uri, cancellation: vscode.CancellationToken): Promise<void> {
+		await document.saveAs?.(destination, cancellation);
+	}
+
+	public async revertCustomDocument(document: OfficeDocument, cancellation: vscode.CancellationToken): Promise<void> {
+		unsavedViewers.delete(document.uri.toString());
+		await document.revert?.();
+	}
+
+	/**
+	 * Backups would need the webview to serialize on every pause of the user, and nothing restores them on reopening.
+	 * A silent empty backup would make VS Code close the window without asking, so this fails instead: a failed
+	 * scheduled backup is only logged, and a failed backup at shutdown makes VS Code report the error and offer
+	 * the usual save prompt (checked in the workbench sources of VS Code 1.150, vscode.d.ts does not specify it).
+	 */
+	public backupCustomDocument(document: OfficeDocument, context: vscode.CustomDocumentBackupContext, cancellation: vscode.CancellationToken): Thenable<vscode.CustomDocumentBackup> {
+		return Promise.reject(new Error('Unsaved changes of this viewer cannot be backed up: save the file before closing the window.'));
+	}
+
+	public resolveCustomEditor(document: OfficeDocument, webviewPanel: vscode.WebviewPanel, token: vscode.CancellationToken): void | Thenable<void> {
 		const uri = document.uri;
 		const webview = webviewPanel.webview;
 		const folderPath = vscode.Uri.joinPath(uri, '..');
@@ -53,10 +86,14 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 
 		let route: string;
 		const isSvg = /\.svg$/i.test(suffix);
-		handleCommonEvent(uri, handler, isSvg ? { skipOpen: true } : undefined);
+		handleCommonEvent(uri, handler, { skipOpen: isSvg, document });
 		if (isSvg) {
 			route = 'svg';
-			handleSvg(handler, uri);
+			const reloadSvg = handleSvg(handler, uri);
+			document.revert = async () => {
+				forgetOwnSave(uri);
+				await reloadSvg();
+			};
 		} else if (isImage(suffix)) {
 			handleImage(handler, uri, webview);
 			route = 'image';
