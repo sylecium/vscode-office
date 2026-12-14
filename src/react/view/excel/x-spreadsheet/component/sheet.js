@@ -2,6 +2,7 @@
 import { h } from './element';
 import {
   bind,
+  unbind,
   mouseMoveUp,
   createEventEmitter,
 } from './event';
@@ -1156,6 +1157,12 @@ function sheetInitEvents() {
     modalHyperlink,
     sortFilter,
   } = this;
+  // kept so destroy() can remove the window listeners
+  this.windowListeners = [];
+  const bindWindow = (name, fn) => {
+    bind(window, name, fn);
+    this.windowListeners.push([name, fn]);
+  };
   // overlayer
   overlayerEl
     .on('mousemove', (evt) => {
@@ -1244,7 +1251,7 @@ function sheetInitEvents() {
   });
   if (!this._horizontalScrollReleaseBound) {
     this._horizontalScrollReleaseBound = true;
-    bind(window, 'mouseup', () => {
+    bindWindow('mouseup', () => {
       if (!this._horizontalScrollInteracting) return;
       this._horizontalScrollInteracting = false;
       expandColsOnHorizontalRelease(this);
@@ -1300,15 +1307,15 @@ function sheetInitEvents() {
     }
   };
 
-  bind(window, 'resize', () => {
+  bindWindow('resize', () => {
     this.reload();
   });
 
-  bind(window, 'click', (evt) => {
+  bindWindow('click', (evt) => {
     this.focusing = overlayerEl.contains(evt.target);
   });
 
-  bind(window, 'paste', (evt) => {
+  bindWindow('paste', (evt) => {
     if (!this.focusing) return;
     if (this.skipNextPaste) {
       this.skipNextPaste = false;
@@ -1321,7 +1328,7 @@ function sheetInitEvents() {
     evt.preventDefault();
   });
 
-  bind(window, 'copy', (evt) => {
+  bindWindow('copy', (evt) => {
     if (!this.focusing) return;
     if (this.editor.cell !== null) return;
     copy.call(this, evt);
@@ -1329,7 +1336,7 @@ function sheetInitEvents() {
   });
 
   // for selector
-  bind(window, 'keydown', (evt) => {
+  bindWindow('keydown', (evt) => {
     if (!this.focusing) return;
     const keyCode = evt.keyCode || evt.which;
     const {
@@ -1541,6 +1548,12 @@ export default class Sheet {
   on(eventName, func) {
     this.eventMap.on(eventName, func);
     return this;
+  }
+
+  destroy() {
+    this.windowListeners.forEach(([name, fn]) => unbind(window, name, fn));
+    this.windowListeners = [];
+    this.toolbar.destroy();
   }
 
   trigger(eventName, ...args) {

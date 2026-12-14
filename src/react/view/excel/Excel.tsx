@@ -354,6 +354,7 @@ function ExcelViewer() {
             csvTrailingNewlineRef.current = csvTrailingNewline ?? false;
             const viewRowLen = Math.max(maxLength ?? 0, MIN_VIEW_ROWS);
             const viewColLen = Math.max(maxCols ?? 0, MIN_VIEW_COLS);
+            spreadSheetRef.current?.destroy();
             container.innerHTML = '';
             const spreadSheet = new Spreadsheet(container, {
                 mode: fileReadOnly ? 'read' : 'edit',
@@ -472,6 +473,7 @@ function ExcelViewer() {
         themeObserver.observe(document.head, { childList: true, subtree: true });
 
         return () => {
+            spreadSheetRef.current?.destroy();
             spreadSheetRef.current = null;
             setActiveSpreadsheet(null);
             setBottombarEl(null);

@@ -25,6 +25,10 @@ export class RequestVariableCache {
         this.eventEmitter.fire({ name, document });
     }
 
+    public static clear(document: TextDocument) {
+        this.cache.delete(document);
+    }
+
     public static has(document: TextDocument, name: string): boolean {
         return this.cache.has(document) && this.cache.get(document)!.has(name);
     }

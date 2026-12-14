@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { GitFileStatus } from '../types/git';
 import { UNCOMMITTED } from '../types/git';
-import type { GitExecutor } from './gitExecutor';
+import { LONG_GIT_TIMEOUT_MS, type GitExecutor } from './gitExecutor';
 
 const EMPTY_TREE_HASH = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
@@ -18,7 +18,7 @@ export class GitRepoCommands {
 
     private async run(args: string[], repo: string): Promise<GitCommandResult> {
         try {
-            const result = await this.executor.spawnWithWarning(args, repo, () => null);
+            const result = await this.executor.spawnWithWarning(args, repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             return { error: null, warning: result.warning };
         } catch (e) {
             return { error: e instanceof Error ? e.message : String(e), warning: null };

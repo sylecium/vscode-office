@@ -178,7 +178,6 @@ export async function activateGitHistory(context: vscode.ExtensionContext): Prom
         gitRepoCommands = new GitRepoCommands(executor);
         gitActionHandler = new GitActionHandler(gitRepoCommands);
         repoDiscovery.bindToContext(context);
-        await repoDiscovery.discover();
     } catch {
         context.subscriptions.push(
             vscode.commands.registerCommand('office.gitHistory.view', () => {

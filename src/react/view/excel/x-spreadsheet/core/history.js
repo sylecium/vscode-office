@@ -1,5 +1,7 @@
 // import helper from '../helper';
 
+const MAX_UNDO_ITEMS = 50;
+
 export default class History {
   constructor() {
     this.undoItems = [];
@@ -8,6 +10,7 @@ export default class History {
 
   add(data) {
     this.undoItems.push(JSON.stringify(data));
+    if (this.undoItems.length > MAX_UNDO_ITEMS) this.undoItems.shift();
     this.redoItems = [];
   }
 

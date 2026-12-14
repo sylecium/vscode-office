@@ -50,7 +50,11 @@ export class IconService {
         return vscode.Uri.joinPath(extensionResource(context, 'icons'), iconFile);
     }
 
-    getWebviewConfig(context: vscode.ExtensionContext, webview: vscode.Webview): WebviewIconConfig {
+    /** Loads the icon theme on first use: only the React webviews need it, so activation does not parse it. */
+    async getWebviewConfig(context: vscode.ExtensionContext, webview: vscode.Webview): Promise<WebviewIconConfig> {
+        if (!this.maps) {
+            await this.init(context);
+        }
         return {
             iconBaseUrl: webview.asWebviewUri(extensionResource(context, 'icons')).toString(),
             maps: this.getMaps(),

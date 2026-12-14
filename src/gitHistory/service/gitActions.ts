@@ -1,6 +1,6 @@
 import { openWebLink } from '@/common/openWebLink';
 import { assertGitRefName, assertNotGitOption } from './gitArgs';
-import type { GitExecutor } from './gitExecutor';
+import { LONG_GIT_TIMEOUT_MS, type GitExecutor } from './gitExecutor';
 import type { GitRemoteDetail, RemoteActionPayload, RemoteActionResult, RemoteWebUrl } from '../types/repoConfig';
 
 export type { RemoteWebUrl };
@@ -127,7 +127,7 @@ export class GitActions {
 
     async fetchFromRemotes(repo: string): Promise<string | null> {
         try {
-            await this.executor.spawn(['fetch', '--all', '--prune'], repo, () => null);
+            await this.executor.spawn(['fetch', '--all', '--prune'], repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             return null;
         } catch (e) {
             return e instanceof Error ? e.message : String(e);
@@ -151,7 +151,7 @@ export class GitActions {
                 pullArgs.push('--squash');
             }
             pullArgs.push(remote, branch);
-            await this.executor.spawn(pullArgs, repo, () => null);
+            await this.executor.spawn(pullArgs, repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             return null;
         } catch (e) {
             return e instanceof Error ? e.message : String(e);
@@ -172,7 +172,7 @@ export class GitActions {
                 args.push('--force-with-lease');
             }
             args.push('-u', remote, branch);
-            await this.executor.spawn(args, repo, () => null);
+            await this.executor.spawn(args, repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             return null;
         } catch (e) {
             return e instanceof Error ? e.message : String(e);
@@ -201,10 +201,10 @@ export class GitActions {
             }
             const dirty = await this.hasUncommittedChanges(repo);
             if (dirty) {
-                await this.executor.spawn(['add', '-A'], repo, () => null);
+                await this.executor.spawn(['add', '-A'], repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
                 const message = commitMessage.trim() || 'Quick Sync';
                 try {
-                    await this.executor.spawn(['commit', '-m', message], repo, () => null);
+                    await this.executor.spawn(['commit', '-m', message], repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
                 } catch (e) {
                     const errorMessage = e instanceof Error ? e.message : String(e);
                     if (!/nothing to commit/i.test(errorMessage)) {
@@ -222,8 +222,8 @@ export class GitActions {
                     pullArgs.push('--squash');
                 }
                 pullArgs.push(remote, branch);
-                await this.executor.spawn(pullArgs, repo, () => null);
-                await this.executor.spawn(['push', remote, branch], repo, () => null);
+                await this.executor.spawn(pullArgs, repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
+                await this.executor.spawn(['push', remote, branch], repo, () => null, { timeoutMs: LONG_GIT_TIMEOUT_MS });
             }
             return null;
         } catch (e) {

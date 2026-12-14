@@ -12,6 +12,8 @@ export interface RequestProgress {
     total?: number;
 }
 
+const MAX_RESPONSE_BYTES = 200 * 1024 * 1024;
+
 interface RequestOption {
     method: string;
     headers: RequestHeaders;
@@ -117,8 +119,12 @@ export class HttpClient {
                 break;
             }
 
-            chunks.push(value);
             loaded += value.byteLength;
+            if (loaded > MAX_RESPONSE_BYTES) {
+                await reader.cancel();
+                throw new Error(`Response is larger than ${MAX_RESPONSE_BYTES / 1024 / 1024} MB`);
+            }
+            chunks.push(value);
             onProgress?.({ phase: 'receiving', loaded, total });
         }
 

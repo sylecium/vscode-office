@@ -15,12 +15,10 @@ import { MarkdownService } from './service/markdownService';
 import { switchCsvEditor } from './service/csvService';
 import { activateXml } from './provider/xml';
 import { activateYaml } from './provider/yaml';
-import { IconService } from './service/icon/iconService';
 
 export async function activate(context: vscode.ExtensionContext) {
 	setExtensionHostContext();
 	await Global.init(context);
-	await IconService.getInstance().init(context);
 	FileUtil.init(context);
 	ReactApp.init(context);
 	activateYaml(context);
