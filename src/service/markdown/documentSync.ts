@@ -1,5 +1,12 @@
 const normalizeMarkdown = (content: string) => content.replace(/\r/g, '');
 
+/** True when the file changed under an unsaved edit, so the edit must not replace it. */
+export function diskConflictsWithEdit(disk: string | undefined, baseline: string, next: string): boolean {
+    if (disk === undefined) return false;
+    const onDisk = normalizeMarkdown(disk);
+    return onDisk !== normalizeMarkdown(baseline) && onDisk !== normalizeMarkdown(next);
+}
+
 /** Serialize writebacks and identify their change notifications while they are in flight. */
 export class MarkdownDocumentSync {
     private queue: Promise<unknown> = Promise.resolve();

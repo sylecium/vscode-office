@@ -5,7 +5,7 @@ import { transformSync } from 'esbuild';
 
 const source = readFileSync(new URL('../../src/service/markdown/documentSync.ts', import.meta.url), 'utf8');
 const { code } = transformSync(source, { loader: 'ts', format: 'esm' });
-const { MarkdownDocumentSync } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const { MarkdownDocumentSync, diskConflictsWithEdit } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 const deferred = () => {
     let resolve;
@@ -59,6 +59,13 @@ test('writebacks are serialized and preserve the newest content', async () => {
     await Promise.all([first, second]);
     assert.deepEqual(writes, ['old', 'new']);
     assert.equal(sync.isWriteback('new'), false);
+});
+
+test('an external disk change blocks an unsaved edit', () => {
+    assert.equal(diskConflictsWithEdit(undefined, 'a', 'b'), false);
+    assert.equal(diskConflictsWithEdit('a\r\n', 'a\n', 'b'), false);
+    assert.equal(diskConflictsWithEdit('b\r\n', 'a', 'b\n'), false);
+    assert.equal(diskConflictsWithEdit('external', 'a', 'b'), true);
 });
 
 test('a rejected write clears its marker and allows the next write', async () => {

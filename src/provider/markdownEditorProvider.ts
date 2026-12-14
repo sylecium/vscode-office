@@ -1,5 +1,5 @@
 import { adjustImgPath, getWorkspacePath } from '@/common/fileUtil';
-import { isAbsolute, parse, resolve } from 'path';
+import { basename, isAbsolute, parse, resolve } from 'path';
 import * as vscode from 'vscode';
 import { extensionResource, getExtensionResourceRoots, readExtensionText } from '@/common/extensionResource';
 import { ensureParentDirectory } from '@/common/workspaceFs';
@@ -20,7 +20,7 @@ import {
 } from '@/service/markdown/blockScroll';
 import { ViewerSettingsService } from '@/service/viewerSettingsService';
 import { parseWebviewResourceUri } from '@/common/webviewUri';
-import { MarkdownDocumentSync } from '@/service/markdown/documentSync';
+import { diskConflictsWithEdit, MarkdownDocumentSync } from '@/service/markdown/documentSync';
 import { ExternalWebviewSyncScheduler } from '@/service/markdown/externalWebviewSync';
 import { openLinkedFile } from '@/service/markdown/linkedFile';
 import { escapePreviewAttribute, renderInstantPreview } from '@/service/markdown/instantPreview';
@@ -154,6 +154,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const webview = handler.panel.webview;
 
         let content = document.getText();
+        let diskBaseline = content.replace(/\r/g, '');
         const contextUri = extensionResource(this.context, 'resource', 'markdown');
         const rootPath = webview.asWebviewUri(contextUri).toString();
 
@@ -195,7 +196,33 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             }
             const nextContent = pendingDocumentSync;
             pendingDocumentSync = undefined;
-            await documentSync.update(nextContent);
+            let disk: string | undefined;
+            try {
+                disk = new TextDecoder('utf-8').decode(await vscode.workspace.fs.readFile(uri)).replace(/\r/g, '');
+            } catch {
+                disk = undefined;
+            }
+            if (diskConflictsWithEdit(disk, diskBaseline, nextContent)) {
+                const reload = i18n('ext.viewer.reload');
+                const choice = await vscode.window.showWarningMessage(
+                    i18n('ext.viewer.changedOnDisk', basename(uri.fsPath)),
+                    reload,
+                );
+                if (choice === reload && disk !== undefined) {
+                    diskBaseline = disk;
+                    content = disk;
+                    this.updateCount(content);
+                    externalWebviewSync.schedule(disk);
+                    if (document.getText().replace(/\r/g, '') !== disk) {
+                        await documentSync.update(disk);
+                    }
+                }
+                return;
+            }
+            const wrote = await documentSync.update(nextContent);
+            if (wrote !== false) {
+                diskBaseline = nextContent.replace(/\r/g, '');
+            }
         };
         const scheduleDocumentSync = (newContent: string) => {
             pendingDocumentSync = newContent;
@@ -238,6 +265,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             // Echoing it back would replace the editor DOM and reset the cursor.
             if (documentSync.isWriteback(updatedText) || content == updatedText) return;
             content = updatedText;
+            diskBaseline = updatedText.replace(/\r/g, '');
             this.updateCount(content)
             externalWebviewSync.schedule(updatedText)
         }).on("fileChange", async () => {
@@ -253,6 +281,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             const openText = document.getText().replace(/\r/g, '');
             if (document.isDirty && openText !== disk) return;
             content = disk;
+            diskBaseline = disk;
             this.updateCount(content);
             externalWebviewSync.schedule(disk);
             if (openText !== disk) await documentSync.update(disk);
