@@ -8,7 +8,6 @@ import { homedir } from 'os';
 import path, { dirname, extname, isAbsolute, join, parse } from 'path';
 import * as vscode from 'vscode';
 import { Holder } from './markdown/holder';
-import { convertMd } from "./markdown/markdown-pdf";
 import type { ExportStyle } from "./markdown/exportTheme";
 import { Global, i18n } from "@/common/global";
 import { isWslEnvironment, wslChromiumCandidates } from "./markdown/chromiumPaths";
@@ -57,6 +56,7 @@ export class MarkdownService {
                 if (!target) return;
                 config.outputPath = target.fsPath;
             }
+            const { convertMd } = await import("./markdown/markdown-pdf");
             await convertMd({ markdownFilePath: uri.fsPath, config })
             vscode.window.showInformationMessage(i18n('ext.markdown.exportSuccess', type))
         } catch (error) {

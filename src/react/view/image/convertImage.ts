@@ -1,6 +1,3 @@
-import heic2any from 'heic2any';
-import * as UTIF from 'utif';
-
 export type ImageSource = {
     src?: string;
     title?: string;
@@ -78,12 +75,14 @@ async function loadImageBlob(image: ImageSource, format: 'heic' | 'tiff'): Promi
 }
 
 async function convertHeic(blob: Blob): Promise<string> {
+    const { default: heic2any } = await import('heic2any');
     const result = await heic2any({ blob, toType: 'image/jpeg', quality: 0.92 });
     const converted = Array.isArray(result) ? result[0] : result;
     return URL.createObjectURL(converted);
 }
 
 async function convertTiff(blob: Blob): Promise<string> {
+    const UTIF = await import('utif');
     const buffer = await blob.arrayBuffer();
     const ifds = UTIF.decode(buffer);
     if (!ifds.length) {

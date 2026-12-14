@@ -30,3 +30,10 @@ pnpm-workspace.yaml
 AGENTS.md
 
 .claude/**
+.github/**
+scripts/**
+eslint.config.mjs
+index.html
+README-*.md
+image/README*/**
+resource/sponsor/**
