@@ -3,7 +3,7 @@ import { getFileSuffix } from '@/common/fileSuffix';
 import * as vscode from 'vscode';
 import { Handler } from '../common/handler';
 import { Util } from '../common/util';
-import { handleImage, isImage } from './handlers/imageHanlder';
+import { handleImage, isImage } from './handlers/imageHandler';
 import { handleSvg } from './handlers/svgHandler';
 import { isVirtualUri, readUriText } from './handlers/officeContent';
 import { handleCommonEvent } from './compress/commonHandler';

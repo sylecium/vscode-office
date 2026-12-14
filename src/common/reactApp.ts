@@ -5,7 +5,8 @@ import { IconService } from '../service/icon/iconService';
 interface ViewOption {
     route: string;
     fileName?: string;
-    gitHistoryInit?: import('../gitHistory/util/gitHistoryInitPayload').GitHistoryEmbeddedInit;
+    // Serialised as-is; typed by the git history product so the common layer does not depend on it.
+    gitHistoryInit?: object;
     gitHistorySettings?: { quickSyncButton: boolean };
 }
 
