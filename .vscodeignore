@@ -37,3 +37,6 @@ index.html
 README-*.md
 image/README*/**
 resource/sponsor/**
+
+graphify-out/**
+**/graphify-out/**

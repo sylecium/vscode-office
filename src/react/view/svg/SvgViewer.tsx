@@ -238,6 +238,14 @@ function SvgViewerInner() {
             dirtyRef.current = true;
             setDirty(true);
         });
+        // VS Code asks for a save; no answer value means there is nothing to write.
+        handler.on('requestSave', () => {
+            if (contentRef.current === lastSavedRef.current) {
+                handler.emit('saveSkipped');
+            } else {
+                handler.emit('save', contentRef.current);
+            }
+        });
     }, []);
 
     const updateContent = useCallback((value: string) => {

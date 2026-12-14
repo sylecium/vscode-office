@@ -4,6 +4,7 @@ import { readUriText } from '@/provider/handlers/officeContent';
 import { extname } from 'path';
 import { type Uri } from 'vscode';
 
+/** Returns the function that sends the file to the webview again. */
 export function handleSvg(handler: Handler, uri: Uri) {
     const send = async () => {
         if (shouldSkipFileChange(uri)) {
@@ -31,4 +32,5 @@ export function handleSvg(handler: Handler, uri: Uri) {
         }
     };
     handler.on('init', send).on('fileChange', send);
+    return send;
 }

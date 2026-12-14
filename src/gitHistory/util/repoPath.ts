@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 
 export function normalizeRepoPath(p: string): string {
@@ -19,6 +20,21 @@ export function repoPathKey(p: string): string {
         normalized = normalized.replace(/\/+$/, '');
     }
     return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
+}
+
+/** Same as repoPathKey, with symlinks resolved: two names of one directory share one key. */
+export async function realRepoPathKey(p: string): Promise<string> {
+    return repoPathKey(await fs.promises.realpath(p).catch(() => p));
+}
+
+/**
+ * git reports the root with symlinks resolved, while VS Code, its file watchers
+ * and the open editors keep the symlinked path of the workspace folder: when both
+ * name the same directory, keep the folder's path so that comparisons and watcher
+ * events match.
+ */
+export async function keepFolderPath(folder: string, gitRoot: string): Promise<string> {
+    return await realRepoPathKey(folder) === repoPathKey(gitRoot) ? folder : gitRoot;
 }
 
 export function getRelativeRepoPath(repo: string, filePath: string): string | null {

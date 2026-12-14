@@ -181,13 +181,16 @@ function ExcelViewer() {
         setSaveAsVisible(true);
     }, []);
 
+    /** Resolves to true once the file content went to the host, false when the user or an error stopped the save. */
     const handleSave = useCallback(async () => {
         const spreadSheet = spreadSheetRef.current;
-        if (!spreadSheet) return;
+        if (!spreadSheet) return false;
         if (readOnlyRef.current) {
             await handleSaveAs();
-            return;
+            return false;
         }
+        let sent = false;
+        let exporting: Promise<void> | undefined;
 
         const ext = extRef.current.replace(/^\./, '').toLowerCase();
         const sheets = spreadSheet.getData();
@@ -239,12 +242,13 @@ function ExcelViewer() {
                             <Button
                                 style={{ padding: '3px 12px', height: 'auto' }}
                                 onClick={() => {
-                                    void (async () => {
+                                    exporting = (async () => {
                                         dialog.destroy();
                                         try {
                                             legacyOverwriteAcceptedRef.current = true;
                                             warnIfCsvKeepsFirstSheet(extRef.current);
                                             notifyEncoding(await export_xlsx(spreadSheet, extRef.current, csvEncoding, undefined, csvDelimiter, csvLineEnding, csvTrailingNewline));
+                                            sent = true;
                                         } catch (error) {
                                             console.error(`Failed to save Excel file: ${(error as Error).message}`);
                                         }
@@ -257,10 +261,11 @@ function ExcelViewer() {
                                 type="primary"
                                 style={{ padding: '3px 12px', height: 'auto' }}
                                 onClick={() => {
-                                    void (async () => {
+                                    exporting = (async () => {
                                         try {
                                             dialog.destroy();
                                             await export_xlsx(spreadSheet, 'xlsx', csvEncoding, { saveAs: true }, csvDelimiter);
+                                            sent = true;
                                         } catch (error) {
                                             console.error(`Failed to save Excel file: ${(error as Error).message}`);
                                         }
@@ -274,16 +279,29 @@ function ExcelViewer() {
                     afterClose: () => resolve(),
                 });
             });
-            return;
+            // The dialog closes before the export it started is done.
+            await exporting;
+            return sent;
         }
 
         try {
             warnIfCsvKeepsFirstSheet(extRef.current);
             notifyEncoding(await export_xlsx(spreadSheet, extRef.current, csvEncoding, undefined, csvDelimiter, csvLineEnding, csvTrailingNewline));
+            return true;
         } catch (error) {
             console.error(`Failed to save Excel file: ${(error as Error).message}`);
+            return false;
         }
     }, [modal, message, handleSaveAs]);
+
+    // VS Code asks for a save (Ctrl+S, closing a modified tab). The host waits for the save, or for a refusal.
+    useEffect(() => {
+        handler.on('requestSave', () => {
+            void handleSave().then((sent) => {
+                if (!sent) handler.emit('saveSkipped', 'The file was not saved.');
+            });
+        });
+    }, [handleSave]);
 
     const confirmSaveAs = useCallback(async (fmt: string) => {
         const spreadSheet = spreadSheetRef.current;

@@ -1,5 +1,17 @@
 # Change log
 
+# 4.4.1 2026-12-14
+
+Fixes:
+
+- Closing a modified xlsx, csv, parquet, svg, xmind or docx tab in the viewer now asks to save. The editors report their changes to VS Code, which shows the modified dot, saves them with Ctrl+S or the save button, and reverts them from the disk. VS Code cannot back them up for hot exit, so closing the window with unsaved changes shows its save prompt.
+- Git History refreshes in a workspace opened through a symbolic link.
+- Saving an Office file replaces it through a temporary file in the same folder and keeps its permissions.
+
+Package:
+
+- The knowledge graph folder `graphify-out` is no longer shipped inside the extension.
+
 # 4.4.0 2026-12-14
 
 Performance:
