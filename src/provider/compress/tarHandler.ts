@@ -13,8 +13,10 @@ import { handlerCommonDecompress } from './decompressHandler';
 export async function handleTarGz(uri: Uri, handler: Handler, gzip = true) {
     const decompressPath = handlerCommonDecompress(uri, handler);
     handler.on('init', async () => {
-        const data = (await workspace.fs.readFile(uri)) as Buffer;
-        const tarEntries = await listTarEntries(data, gzip);
+        const onDisk = uri.scheme === 'file';
+        const source = onDisk ? uri.fsPath : (await workspace.fs.readFile(uri)) as Buffer;
+        const tarEntries = await listTarEntries(source);
+        const byteLength = onDisk ? (await workspace.fs.stat(uri)).size : source.length;
         const items = tarEntries.map((entry) => ({
             path: entry.path,
             fileSize: entry.size,
@@ -24,7 +26,7 @@ export async function handleTarGz(uri: Uri, handler: Handler, gzip = true) {
         }));
         const { files, folderMap, filePaths } = buildFileTree(items);
 
-        handler.emit('size', prettyBytes(data.length));
+        handler.emit('size', prettyBytes(byteLength));
         handler.emit('extension', gzip ? 'tar.gz' : 'tar');
         handler.emit('data', {
             files,
@@ -44,7 +46,7 @@ export async function handleTarGz(uri: Uri, handler: Handler, gzip = true) {
             await commands.executeCommand('workbench.action.keepEditor');
             const tempPath = resolveContainedPath(decompressPath, entryName);
             try {
-                await extractTarEntries(data, decompressPath, gzip, [entryName]);
+                await extractTarEntries(source, decompressPath, [entryName]);
                 commands.executeCommand('vscode.open', Uri.file(tempPath));
             } catch (err) {
                 Output.debug(err);
@@ -57,7 +59,7 @@ export async function handleTarGz(uri: Uri, handler: Handler, gzip = true) {
                 mkdirSync(plan.targetDir, { recursive: true });
             }
             try {
-                await extractTarEntries(data, plan.targetDir, gzip);
+                await extractTarEntries(source, plan.targetDir);
                 window.showInformationMessage(i18n('ext.compress.extractSuccess'));
                 await revealExtractResult(plan, filePaths);
             } catch (err) {
