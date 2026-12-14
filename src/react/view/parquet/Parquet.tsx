@@ -14,6 +14,7 @@ import {
     openParquetFile,
     parseCellInput,
     readAllParquetRows,
+    readParquetPage,
     writeParquetBuffer,
     type ParquetColumnInfo,
     type ParquetFileInfo,
@@ -72,8 +73,9 @@ type TableRow = Record<string, unknown> & { key: string };
 function ParquetViewer() {
     const { message } = App.useApp();
     const [fileInfo, setFileInfo] = useState<ParquetFileInfo | null>(null);
-    const [allRows, setAllRows] = useState<Record<string, unknown>[]>([]);
+    const [pageRows, setPageRows] = useState<Record<string, unknown>[]>([]);
     const [page, setPage] = useState(0);
+    const [editTick, setEditTick] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [editingRow, setEditingRow] = useState<number | null>(null);
@@ -85,7 +87,9 @@ function ParquetViewer() {
     const [vscodeTheme, setVscodeTheme] = useState(loadParquetVscodeTheme);
     const readOnlyRef = useRef(false);
     const fileInfoRef = useRef<ParquetFileInfo | null>(null);
-    const allRowsRef = useRef<Record<string, unknown>[]>([]);
+    const editsRef = useRef(new Map<number, Record<string, unknown>>());
+    const pageRequest = useRef(0);
+    const loadedPage = useRef(-1);
     const dirtyRef = useRef(false);
     const savingRef = useRef(false);
     const editInputRef = useRef<InputRef | null>(null);
@@ -97,11 +101,12 @@ function ParquetViewer() {
 
     const tableRows = useMemo<TableRow[]>(() => {
         const start = page * PAGE_SIZE;
-        return allRows.slice(start, start + PAGE_SIZE).map((row, index) => ({
+        return pageRows.map((row, index) => ({
             ...row,
+            ...editsRef.current.get(start + index),
             key: `${page}-${index}`,
         }));
-    }, [allRows, page]);
+    }, [editTick, page, pageRows]);
 
     const toggleTheme = () => {
         setVscodeTheme((prev) => {
@@ -129,16 +134,23 @@ function ParquetViewer() {
         if (!info || !dirtyRef.current || savingRef.current || readOnlyRef.current) return;
         savingRef.current = true;
         setSaving(true);
-        try {
-            const buffer = writeParquetBuffer(info.columns, allRowsRef.current);
-            handler.emit('save', [...new Uint8Array(buffer)]);
-        } catch (e) {
-            savingRef.current = false;
-            setSaving(false);
-            const errMessage = e instanceof Error ? e.message : 'Failed to serialize parquet file';
-            setError(errMessage);
-            message.error(errMessage);
-        }
+        void (async () => {
+            try {
+                const rows = await readAllParquetRows(info.file, info.metadata);
+                for (const [index, patch] of editsRef.current) {
+                    const row = rows[index];
+                    if (row) Object.assign(row, patch);
+                }
+                const buffer = writeParquetBuffer(info.columns, rows);
+                handler.emit('save', [...new Uint8Array(buffer)]);
+            } catch (e) {
+                savingRef.current = false;
+                setSaving(false);
+                const errMessage = e instanceof Error ? e.message : 'Failed to serialize parquet file';
+                setError(errMessage);
+                message.error(errMessage);
+            }
+        })();
     }, [message]);
 
     const startEdit = useCallback((rowIndex: number, column: ParquetColumnInfo, value: unknown) => {
@@ -156,31 +168,33 @@ function ParquetViewer() {
 
     const commitEdit = useCallback((rowIndex: number, column: ParquetColumnInfo) => {
         if (editingRow !== rowIndex || editingColumn !== column.name) return;
-        const rows = [...allRowsRef.current];
-        const row = rows[rowIndex];
+        const row = pageRows[rowIndex - page * PAGE_SIZE];
         if (!row) {
             cancelEdit();
             return;
         }
+        const current = { ...row, ...editsRef.current.get(rowIndex) };
         const nextValue = parseCellInput(editValue, column.type);
-        if (formatCellValue(row[column.name]) === formatCellValue(nextValue)) {
+        if (formatCellValue(current[column.name]) === formatCellValue(nextValue)) {
             cancelEdit();
             return;
         }
-        row[column.name] = nextValue;
-        allRowsRef.current = rows;
-        setAllRows(rows);
+        const prev = editsRef.current.get(rowIndex) ?? {};
+        editsRef.current.set(rowIndex, { ...prev, [column.name]: nextValue });
+        setEditTick((tick) => tick + 1);
         cancelEdit();
         markDirty();
-    }, [cancelEdit, editValue, editingColumn, editingRow, markDirty]);
+    }, [cancelEdit, editValue, editingColumn, editingRow, markDirty, page, pageRows]);
 
     const loadParquet = useCallback(async (payload: { path?: string; buffer?: number[]; readOnly?: boolean }) => {
         setLoading(true);
         setError(null);
         setFileInfo(null);
         fileInfoRef.current = null;
-        setAllRows([]);
-        allRowsRef.current = [];
+        editsRef.current = new Map();
+        setEditTick((tick) => tick + 1);
+        setPageRows([]);
+        loadedPage.current = 0;
         setPage(0);
         cancelEdit();
         dirtyRef.current = false;
@@ -191,14 +205,16 @@ function ParquetViewer() {
         readOnlyRef.current = fileReadOnly;
         setReadOnly(fileReadOnly);
         try {
+            const request = ++pageRequest.current;
             const buffer = await loadOfficeBuffer(payload);
             const info = await openParquetFile(buffer);
-            const rows = await readAllParquetRows(info.file, info.metadata);
-            const nextInfo = { ...info, rowCount: rows.length };
-            fileInfoRef.current = nextInfo;
-            setFileInfo(nextInfo);
-            allRowsRef.current = rows;
-            setAllRows(rows);
+            if (request !== pageRequest.current) return;
+            fileInfoRef.current = info;
+            loadedPage.current = 0;
+            setFileInfo(info);
+            const rows = await readParquetPage(info.file, info.metadata, 0);
+            if (request !== pageRequest.current) return;
+            setPageRows(rows);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Failed to load parquet file');
         } finally {
@@ -277,10 +293,34 @@ function ParquetViewer() {
                 setSaving(false);
                 dirtyRef.current = false;
                 setDirty(false);
+                // The open buffer stays the original file. Edits stay overlaid so the table matches what was written.
                 message.success($t('parquet.saveSuccess'));
+            })
+            .on('saveError', () => {
+                savingRef.current = false;
+                setSaving(false);
             })
             .emit('init');
     }, [loadParquet, message]);
+
+    useEffect(() => {
+        const info = fileInfoRef.current;
+        if (!info || page === loadedPage.current) return;
+        const request = ++pageRequest.current;
+        const pageIndex = page;
+        loadedPage.current = pageIndex;
+        setPageRows([]);
+        void (async () => {
+            try {
+                const rows = await readParquetPage(info.file, info.metadata, pageIndex);
+                if (request !== pageRequest.current) return;
+                setPageRows(rows);
+            } catch (e) {
+                if (request !== pageRequest.current) return;
+                setError(e instanceof Error ? e.message : 'Failed to load parquet file');
+            }
+        })();
+    }, [page]);
 
     const tableHeight = 'calc(100vh - 132px)';
 

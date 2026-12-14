@@ -83,6 +83,26 @@ export async function openParquetFile(buffer: ArrayBuffer): Promise<ParquetFileI
     };
 }
 
+export async function readParquetPage(
+    file: AsyncBuffer,
+    metadata: FileMetaData,
+    page: number,
+    pageSize = PAGE_SIZE,
+): Promise<Record<string, unknown>[]> {
+    const rowCount = Number(metadata.num_rows);
+    const rowStart = page * pageSize;
+    if (rowCount <= 0 || rowStart < 0 || rowStart >= rowCount) {
+        return [];
+    }
+    return parquetReadObjects({
+        file,
+        metadata,
+        rowStart,
+        rowEnd: Math.min(rowStart + pageSize, rowCount),
+        rowFormat: 'object',
+    });
+}
+
 export async function readAllParquetRows(file: AsyncBuffer, metadata: FileMetaData): Promise<Record<string, unknown>[]> {
     const rowCount = Number(metadata.num_rows);
     if (rowCount <= 0) {
