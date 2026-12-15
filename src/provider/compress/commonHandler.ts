@@ -7,6 +7,7 @@ import { isUriReadOnly } from '@/common/fileReadOnly';
 import { openWebLink } from '@/common/openWebLink';
 import { Uri, workspace } from 'vscode';
 import { writeFileAtomic } from '@/common/workspaceFs';
+import { appendPdfDelta, isPdfDelta } from '@/common/pdfDelta';
 import { emitFileOfficeOpen, emitVirtualOfficeOpen, isVirtualUri } from '@/provider/handlers/officeContent';
 import type { OfficeDocument } from '@/provider/officeDocument';
 
@@ -79,11 +80,17 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
         }
         readOnly = await isUriReadOnly(uri);
         if (isVirtualUri(uri)) {
-            void emitVirtualOfficeOpen(handler, uri);
+            void emitVirtualOfficeOpen(handler, uri, extname(uri.path).toLowerCase() === '.pdf');
             return;
         }
         await emitFileOfficeOpen(handler, uri, handler.panel.webview);
     }
+    // A text, the bytes pdf.js appended to the file on disk, or the whole file as an array or a typed array.
+    const contentToBytes = async (content: any): Promise<Uint8Array> => {
+        if (typeof content === 'string') return new TextEncoder().encode(content);
+        if (isPdfDelta(content)) return appendPdfDelta(await workspace.fs.readFile(uri), content.pdfDelta);
+        return new Uint8Array(content);
+    };
     const events = handler
         .on("editInVSCode", async (full: boolean) => {
             if (full) {
@@ -157,12 +164,19 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             setDirty(uri, true, document);
         })
         .on("save", async (content) => {
-            const saved: SaveContent = {
-                bytes: Array.isArray(content) ? new Uint8Array(content) : new TextEncoder().encode(content),
-                allowEmpty: typeof content === 'string' || /\.(csv|tsv)$/i.test(uri.path),
-            };
+            let saved: SaveContent;
+            try {
+                saved = {
+                    bytes: await contentToBytes(content),
+                    allowEmpty: typeof content === 'string' || /\.(csv|tsv)$/i.test(uri.path),
+                };
+            } catch (error) {
+                answerRequest(undefined, error as Error);
+                throw error;
+            }
             if (readOnly) {
-                handler.emit('saveAs', { content: [...saved.bytes] });
+                // The PDF viewer takes the bytes as they are, the others a plain array.
+                handler.emit('saveAs', { content: isPdfDelta(content) ? saved.bytes : [...saved.bytes] });
                 return;
             }
             if (request) {
@@ -179,7 +193,9 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             }
             await write(saved);
         })
-        .on("saveAs", async (payload: { content: number[], ext?: string }) => {
+        // The viewer refuses or has nothing to write: without it VS Code would wait for a save that never comes.
+        .on('saveSkipped', (message?: string) => answerRequest(undefined, message ? new Error(message) : undefined))
+        .on("saveAs", async (payload: { content: number[] | Uint8Array, ext?: string }) => {
             answerRequest(undefined, new Error('The file was saved under another name.'));
             const res = new Uint8Array(payload.content);
             const ext = (payload.ext ?? 'xlsx').toLowerCase();

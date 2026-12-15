@@ -1,0 +1,45 @@
+/* Extension layer over the pdf.js viewer. Without the adaptive toggle the viewer keeps its own light theme. */
+
+.officeToggle::before {
+  display: none;
+}
+
+.officeToggle svg {
+  display: block;
+  margin: auto;
+}
+
+/* Adaptive colors: the viewer reads these hooks, so pointing them at the VS Code theme is enough. */
+body.office-adaptive {
+  --text-color: var(--vscode-foreground);
+  --background-color-canvas: var(--vscode-editor-background);
+  --background-color-box: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  --border-color: var(--vscode-panel-border, var(--vscode-widget-border));
+  --border-color-interactive: var(--vscode-input-border, var(--vscode-focusBorder));
+  --color-accent-primary: var(--vscode-focusBorder);
+  --color-accent-primary-hover: var(--vscode-focusBorder);
+  --color-accent-primary-active: var(--vscode-focusBorder);
+  --focus-outline-color: var(--vscode-focusBorder);
+  --link-color: var(--vscode-textLink-foreground);
+  --link-color-hover: var(--vscode-textLink-activeForeground);
+  --button-background-color: var(--vscode-button-secondaryBackground);
+  --button-background-color-hover: var(--vscode-toolbar-hoverBackground);
+  --button-background-color-active: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground));
+  --button-text-color: var(--vscode-foreground);
+  --button-background-color-primary: var(--vscode-button-background);
+  --button-background-color-primary-hover: var(--vscode-button-hoverBackground);
+  --button-text-color-primary: var(--vscode-button-foreground);
+  --field-bg-color: var(--vscode-input-background);
+  font-family: var(--vscode-font-family);
+}
+
+/* The zoom list is a native select, whose popup takes these colors. */
+body.office-adaptive :is(#scaleSelect, #scaleSelect option) {
+  background-color: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+}
+
+/* Dark pages: invert the rendered canvases and keep the hues of images roughly right. */
+body.office-dark :is(.pdfViewer .canvasWrapper, .thumbnailImageContainer > :is(img, canvas)) {
+  filter: brightness(0.92) invert(1) hue-rotate(180deg);
+}
