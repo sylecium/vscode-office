@@ -5,7 +5,6 @@ import "@eigenpal/docx-editor-react/styles.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { handler, vscodeApi } from "../../util/vscode";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent";
-import SponsorBar from "../components/SponsorBar";
 import { tiffArrayBufferToPngBytes } from "../image/convertImage";
 import { capturePrintWindow } from "./capturePrint";
 import { replaceDocxTiffWithPng } from "./docxTiff";
@@ -191,9 +190,6 @@ export default function Word() {
                         }}
                         onSave={emitSave}
                     />
-                    <footer className="word-sponsor-footer">
-                        <SponsorBar placement="right" />
-                    </footer>
                 </>
             )}
         </div>

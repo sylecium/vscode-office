@@ -227,13 +227,6 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             await vscode.commands.executeCommand('vscode.openWith', target, 'cweijan.officeViewer');
         })
         .on('developerTool', () => vscode.commands.executeCommand('workbench.action.toggleDevTools'))
-        .on('sponsorClick', () => { })
-        .on('openSponsor', () => {
-            vscode.commands.executeCommand(
-                'workbench.extensions.action.showExtensionsWithIds',
-                ['cweijan.vscode-database-client2'],
-            );
-        })
         .on('openExternal', (url: string) => {
             openWebLink(url);
         })
