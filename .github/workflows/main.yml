@@ -12,10 +12,12 @@ jobs:
     - uses: actions/setup-node@v4
       with:
         node-version: 22.x
-    - run: npm ci
-    - run: npx eslint "src/**/*.{ts,tsx}"
-    - run: npm test
+    - uses: oven-sh/setup-bun@v2
+    - run: bun install --frozen-lockfile
+    - run: bun run typecheck
+    - run: bunx eslint "src/**/*.{ts,tsx}"
+    - run: bun run test
     - run: |
         echo ">>> Start compile vscode-office."
-        npm run build
+        bun run build
         echo ">>> Compile vscode-office sucess!"

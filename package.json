@@ -971,10 +971,11 @@
 		"typecheck": "tsc -p . && tsc -p src/react && tsc -p vditor",
 		"lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
 		"build": "vite build --mode=production",
-		"test": "node --test test/spreadsheet/roundtrip.test.mjs test/archive/extractTarget.test.mjs test/archive/tarEntries.test.mjs test/parquet/page.test.mjs test/parquet/save.test.mjs test/common/atomicWrite.test.mjs test/pdf/pdfDelta.test.mjs test/markdown/documentSync.test.mjs test/markdown/webviewRegistry.test.mjs test/markdown/externalWebviewSync.test.mjs test/markdown/historySchedule.test.mjs test/markdown/instantPreview.test.mjs test/markdown/guardLute.test.mjs test/markdown/gitDiff.test.mjs test/markdown/switchTarget.test.mjs test/markdown/yamlProperties.test.mjs test/markdown/webviewUri.test.mjs test/markdown/chromiumPaths.test.mjs test/markdown/docxTiff.test.mjs test/gitHistory/gitArgs.test.mjs test/gitHistory/repoFileWatcher.test.mjs test/gitHistory/symlinkRepoPath.test.mjs",
+		"test": "node --test \"test/**/*.test.mjs\"",
+		"test:browser": "node --test test/markdown/wikilinkBoundary.browser.mjs",
 		"package": "vsce package --no-dependencies",
 		"publish": "vsce publish --no-dependencies && ovsx publish --no-dependencies",
-		"vscode:prepublish": "npm run build"
+		"vscode:prepublish": "bun run build"
 	},
 	"devDependencies": {
 		"@types/diff-match-patch": "1.0.32",
@@ -990,6 +991,7 @@
 		"esbuild": "^0.28.2",
 		"esbuild-plugin-copy": "2.1.1",
 		"eslint": "^10.17.0",
+		"eslint-import-resolver-typescript": "^4.4.6",
 		"eslint-plugin-import-x": "^4.20.1",
 		"eslint-plugin-react": "^7.37.5",
 		"eslint-plugin-react-hooks": "^7.1.1",

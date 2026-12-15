@@ -18,7 +18,6 @@
 	"ext.markdown.noClipboardImage": "Aucune image dans le presse-papiers.",
 	"ext.markdown.noPasteDirectory": "Le collage de répertoires n'est pas pris en charge.",
 	"ext.markdown.installXclip": "Vous devez d'abord installer la commande xclip.",
-	"ext.markdown.wikilinkNotFound": "Cible du wikilink introuvable : $1",
 	"ext.markdown.linkFileNotFound": "Fichier introuvable : $1",
 	"ext.markdown.linkOpenFailed": "Impossible d’ouvrir le fichier $1 : $2",
 	"ext.markdown.aiRequiresVscode": "Les fonctionnalités IA nécessitent VS Code 1.90+ avec une extension de modèle de langage installée.",

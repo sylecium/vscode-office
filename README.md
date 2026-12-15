@@ -94,7 +94,7 @@ Database Client for Visual Studio Code, supporting the management of **MySQL/Mar
 ```bash
 git clone https://github.com/sylecium/vscode-office.git
 cd vscode-office
-npm install
+bun install
 ```
 
 ### Development
@@ -102,7 +102,7 @@ npm install
 **Desktop extension** (full feature set):
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 Press `F5` in VS Code, or choose **Extension** from Run and Debug.
@@ -110,7 +110,7 @@ Press `F5` in VS Code, or choose **Extension** from Run and Debug.
 **Web extension** (Markdown, HTML, YAML in the browser):
 
 ```bash
-npm run dev:web
+bun run dev:web
 ```
 
 Choose **Extension (Web)** from Run and Debug.
@@ -118,8 +118,8 @@ Choose **Extension (Web)** from Run and Debug.
 ### Build & package
 
 ```bash
-npm run build    # production build
-npm run package  # create .vsix
+bun run build    # production build
+bun run package  # create .vsix
 ```
 
 ## Credits
