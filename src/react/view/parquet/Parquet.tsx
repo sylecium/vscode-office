@@ -142,7 +142,7 @@ function ParquetViewer() {
                 if (row) Object.assign(row, patch);
             }
             const buffer = writeParquetBuffer(info.columns, rows, info.metadata.schema);
-            handler.emit('save', [...new Uint8Array(buffer)]);
+            handler.emit('save', new Uint8Array(buffer));
             return true;
         } catch (e) {
             savingRef.current = false;

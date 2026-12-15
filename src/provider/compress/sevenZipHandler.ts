@@ -5,7 +5,7 @@ import { buildFileTree } from '@/service/compress/fileTree';
 import prettyBytes from '@/service/zip/pretty-bytes';
 import { mkdirSync } from 'fs';
 import { basename, dirname, parse, relative, sep } from 'path';
-import SevenZip from '7z-wasm';
+import { runArchiveTask } from '@/service/compress/archiveWorkerClient';
 import { i18n } from '@/common/global';
 import { Uri, commands, window, workspace } from 'vscode';
 import { handlerCommonDecompress } from './decompressHandler';
@@ -207,39 +207,9 @@ async function extractSevenZipEntries(
     }
 }
 
-async function runSevenZipCommand(cwd: string, args: string[], encoding?: string) {
-    const stdoutBytes: number[] = [];
-    const stderrBytes: number[] = [];
-    const module = await SevenZip({
-        stdout: (charCode) => {
-            if (charCode !== null) {
-                stdoutBytes.push(charCode);
-            }
-        },
-        stderr: (charCode) => {
-            if (charCode !== null) {
-                stderrBytes.push(charCode);
-            }
-        },
-    });
-
+function runSevenZipCommand(cwd: string, args: string[], encoding?: string) {
     const hostRoot = parse(cwd).root;
-    const mountRoot = '/nodefs';
-    const mountedCwd = toMountedPath(hostRoot, cwd);
-
-    module.FS.mkdir(mountRoot);
-    module.FS.mount(module.NODEFS, { root: hostRoot }, mountRoot);
-    module.FS.chdir(mountedCwd);
-
-    try {
-        module.callMain(args);
-    } catch (err) {
-        const stderr = decodeSevenZipOutput(stderrBytes, encoding);
-        const stdout = decodeSevenZipOutput(stdoutBytes, encoding);
-        throw new Error(stderr.trim() || stdout.trim() || (err as Error).message);
-    }
-
-    return decodeSevenZipOutput(stdoutBytes, encoding);
+    return runArchiveTask<string>({ kind: 'sevenZip', cwd: toMountedPath(hostRoot, cwd), hostRoot, args, encoding });
 }
 
 function getSevenZipCharsetArgs(encoding?: string) {
@@ -247,14 +217,6 @@ function getSevenZipCharsetArgs(encoding?: string) {
         return ['-sccUTF-8', '-scsUTF-8'];
     }
     return ['-sccUTF-8', '-scsWIN'];
-}
-
-function decodeSevenZipOutput(bytes: number[], encoding?: string) {
-    const buffer = Buffer.from(bytes);
-    if (!encoding || encoding === 'utf8') {
-        return buffer.toString('utf8');
-    }
-    return new TextDecoder(encoding).decode(buffer);
 }
 
 function toMountedPath(root: string, fsPath: string) {

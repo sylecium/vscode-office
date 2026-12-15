@@ -63,16 +63,40 @@ function getStageTransform(zoom: number, pan: { x: number; y: number }) {
     return `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
 }
 
-async function generateThumbnails(viewer: PPTXViewer, count: number): Promise<string[]> {
-    const offscreen = document.createElement('canvas');
-    offscreen.width = THUMB_WIDTH;
-    offscreen.height = THUMB_HEIGHT;
-    const urls: string[] = [];
-    for (let i = 0; i < count; i++) {
-        await viewer.renderSlide(i, offscreen);
-        urls.push(offscreen.toDataURL('image/jpeg', 0.85));
-    }
-    return urls;
+/** Asks for its image once it scrolls near the visible part of the list, so a long deck is not rendered slide by slide at open. */
+function LazyThumb({ index, url, active, root, onVisible, onSelect, setRef }: {
+    index: number;
+    url?: string;
+    active: boolean;
+    root: React.RefObject<HTMLDivElement | null>;
+    onVisible: (index: number) => void;
+    onSelect: (index: number) => void;
+    setRef: (index: number, el: HTMLDivElement | null) => void;
+}) {
+    const elRef = useRef<HTMLDivElement | null>(null);
+    useEffect(() => {
+        const el = elRef.current;
+        if (url || !el) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                onVisible(index);
+                observer.disconnect();
+            }
+        }, { root: root.current, rootMargin: '200px' });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [index, url, root, onVisible]);
+
+    return (
+        <div
+            ref={el => { elRef.current = el; setRef(index, el); }}
+            className={`ppt-thumb${active ? ' is-active' : ''}`}
+            onClick={() => onSelect(index)}
+        >
+            {url ? <img src={url} alt={`Slide ${index + 1}`} draggable={false} /> : <div className="ppt-thumb-placeholder" />}
+            <span className="ppt-thumb-num">{index + 1}</span>
+        </div>
+    );
 }
 
 export default function PowerPoint() {
@@ -89,11 +113,15 @@ export default function PowerPoint() {
     const dragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
     const touchPanRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
     const [loading, setLoading] = useState(true);
-    const [thumbsLoading, setThumbsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [slideCount, setSlideCount] = useState(0);
-    const [thumbnails, setThumbnails] = useState<string[]>([]);
+    const [thumbnails, setThumbnails] = useState<(string | undefined)[]>([]);
+    const currentIndexRef = useRef(0);
+    // Rendering a thumbnail moves the viewer to that slide, so the shown slide is tracked here and every render waits for the previous one.
+    const renderChainRef = useRef<Promise<unknown>>(Promise.resolve());
+    const requestedThumbsRef = useRef(new Set<number>());
+    const thumbCanvasRef = useRef<HTMLCanvasElement | null>(null);
     const [zoom, setZoom] = useState(1);
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const [dragging, setDragging] = useState(false);
@@ -165,14 +193,41 @@ export default function PowerPoint() {
         return true;
     }, []);
 
+    const exclusive = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+        const run = renderChainRef.current.then(task);
+        renderChainRef.current = run.catch(() => undefined);
+        return run;
+    }, []);
+
     const rerenderSlide = useCallback(async () => {
         const viewer = viewerRef.current;
         const canvas = canvasRef.current;
         if (!viewer || !canvas || !syncCanvasSize()) {
             return;
         }
-        await viewer.render(canvas);
-    }, [syncCanvasSize]);
+        await exclusive(() => viewer.render(canvas, { slideIndex: currentIndexRef.current }));
+    }, [syncCanvasSize, exclusive]);
+
+    const renderThumbnail = useCallback((index: number) => {
+        const viewer = viewerRef.current;
+        if (!viewer || requestedThumbsRef.current.has(index)) {
+            return;
+        }
+        requestedThumbsRef.current.add(index);
+        void exclusive(async () => {
+            if (viewerRef.current !== viewer) {
+                return;
+            }
+            const canvas = thumbCanvasRef.current ??= Object.assign(document.createElement('canvas'), { width: THUMB_WIDTH, height: THUMB_HEIGHT });
+            await viewer.renderSlide(index, canvas);
+            const url = canvas.toDataURL('image/jpeg', 0.85);
+            setThumbnails(prev => {
+                const next = [...prev];
+                next[index] = url;
+                return next;
+            });
+        }).catch(() => requestedThumbsRef.current.delete(index));
+    }, [exclusive]);
 
     const selectSlide = useCallback(async (index: number) => {
         const viewer = viewerRef.current;
@@ -181,16 +236,18 @@ export default function PowerPoint() {
             return;
         }
         syncCanvasSize();
-        await viewer.goToSlide(index, canvas);
+        await exclusive(() => viewer.goToSlide(index, canvas));
+        currentIndexRef.current = index;
         setCurrentIndex(index);
         resetView();
-    }, [syncCanvasSize, resetView]);
+    }, [syncCanvasSize, resetView, exclusive]);
 
     const loadPresentation = useCallback(async (payload: { path?: string; buffer?: number[]; error?: string }) => {
         setLoading(true);
-        setThumbsLoading(false);
         setError(null);
         setThumbnails([]);
+        requestedThumbsRef.current.clear();
+        currentIndexRef.current = 0;
         setCurrentIndex(0);
         setSlideCount(0);
         resetView();
@@ -217,24 +274,14 @@ export default function PowerPoint() {
             await viewer.loadFile(buffer);
             await viewer.render(canvas);
 
-            const count = viewer.getSlideCount();
             const activeIndex = viewer.getCurrentSlideIndex();
+            currentIndexRef.current = activeIndex;
             viewerRef.current = viewer;
-            setSlideCount(count);
-            setCurrentIndex(activeIndex);
-
-            setThumbsLoading(true);
-            const urls = await generateThumbnails(viewer, count);
-            setThumbnails(urls);
-            applyCanvasSize(canvas, wrap.clientWidth, wrap.clientHeight);
-            await viewer.goToSlide(activeIndex, canvas);
-            await viewer.render(canvas);
+            setSlideCount(viewer.getSlideCount());
             setCurrentIndex(activeIndex);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Failed to load presentation');
             setLoading(false);
-        } finally {
-            setThumbsLoading(false);
         }
     }, [resetView]);
 
@@ -250,7 +297,7 @@ export default function PowerPoint() {
 
     useEffect(() => {
         thumbRefs.current[currentIndex]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }, [currentIndex, thumbnails]);
+    }, [currentIndex, slideCount]);
 
     useEffect(() => {
         const onKeyDown = async (e: KeyboardEvent) => {
@@ -260,11 +307,11 @@ export default function PowerPoint() {
             }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') {
                 e.preventDefault();
-                const next = Math.min(viewer.getCurrentSlideIndex() + 1, viewer.getSlideCount() - 1);
+                const next = Math.min(currentIndexRef.current + 1, viewer.getSlideCount() - 1);
                 await selectSlide(next);
             } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
                 e.preventDefault();
-                const prev = Math.max(viewer.getCurrentSlideIndex() - 1, 0);
+                const prev = Math.max(currentIndexRef.current - 1, 0);
                 await selectSlide(prev);
             }
         };
@@ -355,7 +402,7 @@ export default function PowerPoint() {
             }
             wheelNavLockRef.current = now;
 
-            const current = viewer.getCurrentSlideIndex();
+            const current = currentIndexRef.current;
             if (e.deltaY > 0) {
                 void selectSlide(Math.min(current + 1, viewer.getSlideCount() - 1));
             } else if (e.deltaY < 0) {
@@ -519,26 +566,19 @@ export default function PowerPoint() {
                         <div className="ppt-thumbnails-inner">
                             <div className="ppt-thumbnails-header">
                                 {slideCount > 0 ? `${slideCount} slides` : 'Slides'}
-                                {thumbsLoading && ' · loading…'}
                             </div>
                             <div className="ppt-thumbnails-list" ref={thumbListRef}>
-                                {slideCount > 0 && thumbnails.length === 0 && thumbsLoading && (
-                                    Array.from({ length: Math.min(slideCount, 8) }, (_, i) => (
-                                        <div key={i} className="ppt-thumb">
-                                            <div className="ppt-thumb-placeholder" />
-                                        </div>
-                                    ))
-                                )}
-                                {thumbnails.map((url, index) => (
-                                    <div
+                                {Array.from({ length: slideCount }, (_, index) => (
+                                    <LazyThumb
                                         key={index}
-                                        ref={el => { thumbRefs.current[index] = el; }}
-                                        className={`ppt-thumb${index === currentIndex ? ' is-active' : ''}`}
-                                        onClick={() => selectSlide(index)}
-                                    >
-                                        <img src={url} alt={`Slide ${index + 1}`} draggable={false} />
-                                        <span className="ppt-thumb-num">{index + 1}</span>
-                                    </div>
+                                        index={index}
+                                        url={thumbnails[index]}
+                                        active={index === currentIndex}
+                                        root={thumbListRef}
+                                        onVisible={renderThumbnail}
+                                        onSelect={selectSlide}
+                                        setRef={(i, el) => { thumbRefs.current[i] = el; }}
+                                    />
                                 ))}
                             </div>
                         </div>

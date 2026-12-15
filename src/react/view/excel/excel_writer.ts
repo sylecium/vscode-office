@@ -161,12 +161,11 @@ async function writeSheetToExcelJs(worksheet: ExcelTypes.Worksheet, workbook: Ex
 }
 
 async function emitSave(buffer: Uint8Array, options?: ExportOptions) {
-    const content = [...buffer];
     if (options?.saveAs) {
-        handler.emit('saveAs', { content, ext: options.saveAsExt ?? 'xlsx' });
+        handler.emit('saveAs', { content: buffer, ext: options.saveAsExt ?? 'xlsx' });
         return;
     }
-    handler.emit('save', content);
+    handler.emit('save', buffer);
 }
 
 async function patchWorkbookSortStates(buffer: Uint8Array, sheets: SheetData[]) {
@@ -273,7 +272,7 @@ function exportWithSheetJs(sheets: SheetData[], bookType: XLSX.BookType) {
         XLSX.utils.book_append_sheet(workbook, dataToSheetJs(sheetData), sheetData.name || `Sheet${i + 1}`);
     }
     const buffer = XLSX.write(workbook, { bookType, type: 'array' });
-    handler.emit('save', [...new Uint8Array(buffer)]);
+    handler.emit('save', new Uint8Array(buffer));
 }
 
 export async function exportSaveAs(
@@ -297,14 +296,14 @@ export async function exportSaveAs(
             XLSX.utils.book_append_sheet(wb, ws, s.name || `Sheet${i + 1}`);
         });
         const buf = XLSX.write(wb, { bookType: ext as XLSX.BookType, type: 'array' });
-        handler.emit('saveAs', { content: [...new Uint8Array(buf)], ext });
+        handler.emit('saveAs', { content: new Uint8Array(buf), ext });
         return false;
     }
     if (ext === 'csv' || ext === 'tsv') {
         const fs = ext === 'tsv' ? '\t' : csvDelimiter;
         const csvContent = dataToDelimitedText(sheets[0], fs, csvLineEnding, csvTrailingNewline);
         const { bytes, fallback } = encodeCsvText(csvContent, csvEncoding);
-        handler.emit('saveAs', { content: [...bytes], ext });
+        handler.emit('saveAs', { content: bytes, ext });
         return fallback;
     }
     return false;
@@ -334,7 +333,7 @@ export async function export_xlsx(
         const fs = ext === 'tsv' ? '\t' : csvDelimiter;
         const csvContent = dataToDelimitedText(sheets[0], fs, csvLineEnding, csvTrailingNewline);
         const { bytes, fallback } = encodeCsvText(csvContent, csvEncoding);
-        handler.emit('save', [...bytes]);
+        handler.emit('save', bytes);
         return fallback;
     }
     return false;

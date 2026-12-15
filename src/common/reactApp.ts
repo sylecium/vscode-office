@@ -10,6 +10,9 @@ interface ViewOption {
     gitHistorySettings?: { quickSyncButton: boolean };
 }
 
+// Only these views draw file icons; the icon maps weigh about 418 KB in every page that embeds them.
+const ROUTES_WITH_ICONS = new Set(['zip', 'gitHistory']);
+
 export class ReactApp {
 
     private static context: vscode.ExtensionContext;
@@ -24,7 +27,9 @@ export class ReactApp {
 
     public static async view(webview: vscode.Webview, option: ViewOption) {
         const html = await this.readContent();
-        const iconConfig = await IconService.getInstance().getWebviewConfig(this.context, webview);
+        const iconConfig = ROUTES_WITH_ICONS.has(option.route)
+            ? await IconService.getInstance().getWebviewConfig(this.context, webview)
+            : undefined;
         webview.html = this.buildPath(this.withCsp(html, webview, option.route), webview)
             .replace(`{{configs}}`, JSON.stringify({
                 ...option,

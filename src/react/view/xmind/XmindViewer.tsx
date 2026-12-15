@@ -181,7 +181,7 @@ export default function XmindViewer() {
         try {
             setSaving(true);
             const content = await doc.export(syncCurrentSheet());
-            handler.emit('save', [...content]);
+            handler.emit('save', content);
             return true;
         } catch (e) {
             setSaving(false);

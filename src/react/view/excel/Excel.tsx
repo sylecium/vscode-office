@@ -18,6 +18,9 @@ initExcelLocale();
 
 type ExcelColorMode = 'adaptive' | 'light';
 
+// Above this size a CSV takes seconds to parse and about 16 times its size in memory.
+const LARGE_CSV_BYTES = 20 * 1024 * 1024;
+
 const EXCEL_COLOR_MODE_KEY = 'office-excel-color-mode';
 const LEGACY_DARK_MODE_KEY = 'office-dark-mode';
 
@@ -354,6 +357,23 @@ function ExcelViewer() {
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [handleAutoFitColumns, handleSave, handleSaveAs]);
 
+    /** Resolves to true when the user chose to load the file in the spreadsheet anyway. */
+    const confirmLargeCsv = useCallback((bytes: number) => new Promise<boolean>((resolve) => {
+        modal.confirm({
+            title: t('viewer.csvLargeTitle'),
+            content: t('viewer.csvLargeContent', Math.round(bytes / 1048576)),
+            okText: t('viewer.csvLargeOpenText'),
+            cancelText: t('viewer.csvLargeOpenAnyway'),
+            centered: true,
+            closable: false,
+            keyboard: false,
+            maskClosable: false,
+            getContainer: () => document.body,
+            onOk: () => { handler.emit('editInVSCode', true); resolve(false); },
+            onCancel: () => resolve(true),
+        });
+    }), [modal]);
+
     useEffect(() => {
         const container = document.getElementById('container');
 
@@ -456,6 +476,7 @@ function ExcelViewer() {
             setReadOnly(fileReadOnly);
             loadOfficeBuffer(payload).then(async (buffer) => {
                 try {
+                    if (isCsvLikeExt(payload.ext ?? '') && buffer.byteLength > LARGE_CSV_BYTES && !await confirmLargeCsv(buffer.byteLength)) return;
                     await initSpreadsheet(buffer, payload);
                 } catch (e) {
                     const msg = (e as Error).message || String(e);
@@ -491,7 +512,7 @@ function ExcelViewer() {
             themeObserver.disconnect();
             clearTimeout(themeTimer);
         };
-    }, [message, handleSave, handleSaveAs, handleAutoFitColumns])
+    }, [message, handleSave, handleSaveAs, handleAutoFitColumns, confirmLargeCsv])
 
     return (
         <div className='excel-viewer'>

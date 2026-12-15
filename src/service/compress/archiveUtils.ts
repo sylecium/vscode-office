@@ -1,5 +1,6 @@
 import { lstatSync } from 'fs';
-import { basename, isAbsolute, join, parse, relative, resolve, sep } from 'path';
+import { basename, join, parse, resolve } from 'path';
+import { resolveContainedPath } from './containedPath';
 import { commands, Uri } from 'vscode';
 
 export function formatModifyTime(date: Date): string {
@@ -7,23 +8,7 @@ export function formatModifyTime(date: Date): string {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-export function resolveContainedPath(baseDir: string, entryPath: string): string {
-    const base = resolve(baseDir);
-    const target = resolve(base, entryPath.replace(/\\/g, '/'));
-    const rel = relative(base, target);
-    if (rel === '' || rel === '.') {
-        return target;
-    }
-    if (isAbsolute(rel)) {
-        throw new Error(`Unsafe archive entry path: ${entryPath}`);
-    }
-    for (const segment of rel.split(sep)) {
-        if (segment === '..') {
-            throw new Error(`Unsafe archive entry path: ${entryPath}`);
-        }
-    }
-    return target;
-}
+export { resolveContainedPath };
 
 export function assertSafeArchiveEntryPaths(baseDir: string, entryPaths: Iterable<string>): void {
     for (const entryPath of entryPaths) {

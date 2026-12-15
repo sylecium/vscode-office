@@ -3,12 +3,15 @@ import { Handler } from "@/common/handler";
 import { buildFileTree } from '@/service/compress/fileTree';
 import { planExtractTarget, resolveContainedPath, revealExtractResult } from '@/service/compress/archiveUtils';
 import prettyBytes from "@/service/zip/pretty-bytes";
-import { mkdirSync, writeFileSync } from "fs";
-import { createExtractorFromData, UnrarError } from "node-unrar-js";
-import { basename, resolve } from "path";
+import { ArchiveTaskError, runArchiveTask } from '@/service/compress/archiveWorkerClient';
+import type { RarListing, RarSource } from '@/service/compress/archiveWorker';
+import { mkdirSync } from "fs";
+import { basename } from "path";
 import { i18n } from '@/common/global';
 import { Uri, commands, window, workspace } from "vscode";
 import { handlerCommonDecompress } from "./decompressHandler";
+
+const readSource = async (uri: Uri): Promise<RarSource> => uri.scheme === 'file' ? uri.fsPath : workspace.fs.readFile(uri);
 
 function applyPassword(current: string | undefined, input?: string) {
     return input !== undefined ? (input.trim() || undefined) : current;
@@ -19,25 +22,11 @@ export async function handleRar(uri: Uri, handler: Handler) {
     let archivePassword: string | undefined;
 
     handler.on('init', async () => {
-        const data = (await workspace.fs.readFile(uri)) as Buffer;
-        const extractor = await createExtractorFromData({
-            data: new Uint8Array(data).buffer as ArrayBuffer,
-            password: archivePassword,
-        });
-        const list = extractor.getFileList();
-        const headers = [...list.fileHeaders];
-        const encrypted = list.arcHeader.flags.headerEncrypted
-            || headers.some(h => h.flags.encrypted);
-
-        const { files, folderMap, filePaths } = buildFileTree(headers.map((fileHeader) => ({
-            path: fileHeader.name,
-            fileSize: fileHeader.unpSize,
-            compressedSize: fileHeader.packSize,
-            isDirectory: fileHeader.flags.directory,
-        })));
+        const { entries, encrypted, archiveSize } = await runArchiveTask<RarListing>({ kind: 'rarList', source: await readSource(uri), password: archivePassword });
+        const { files, folderMap, filePaths } = buildFileTree(entries);
 
         handler.emit('encrypted', encrypted);
-        handler.emit('size', prettyBytes(data.length));
+        handler.emit('size', prettyBytes(archiveSize));
         handler.emit('extension', 'rar');
         handler.emit('data', {
             files,
@@ -58,7 +47,7 @@ export async function handleRar(uri: Uri, handler: Handler) {
 
             await commands.executeCommand('workbench.action.keepEditor');
             const tempPath = resolveContainedPath(decompressPath, entryName);
-            const success = await extractFiles(extractor, decompressPath, [entryName], archivePassword);
+            const success = await extractFiles(uri, decompressPath, [entryName], archivePassword);
             if (success) {
                 commands.executeCommand('vscode.open', Uri.file(tempPath));
             } else if (archivePassword && encrypted) {
@@ -74,7 +63,7 @@ export async function handleRar(uri: Uri, handler: Handler) {
             if (plan.createSubfolder) {
                 mkdirSync(plan.targetDir, { recursive: true });
             }
-            const success = await extractFiles(extractor, plan.targetDir, filePaths, archivePassword);
+            const success = await extractFiles(uri, plan.targetDir, filePaths, archivePassword);
             if (success) {
                 window.showInformationMessage(i18n('ext.compress.extractSuccess'));
                 await revealExtractResult(plan, filePaths);
@@ -86,23 +75,13 @@ export async function handleRar(uri: Uri, handler: Handler) {
     });
 }
 
-async function extractFiles(
-    extractor: Awaited<ReturnType<typeof createExtractorFromData>>,
-    targetPath: string,
-    files: string[],
-    password?: string,
-) {
+async function extractFiles(uri: Uri, targetPath: string, files: string[], password?: string) {
     try {
-        const extracted = extractor.extract({ files, password });
-        for (const file of extracted.files) {
-            const filePath = resolveContainedPath(targetPath, file.fileHeader.name);
-            mkdirSync(resolve(filePath, '..'), { recursive: true });
-            writeFileSync(filePath, file.extraction!);
-        }
+        await runArchiveTask({ kind: 'rarExtract', source: await readSource(uri), password, files, targetPath });
         return true;
     } catch (err) {
         Output.debug(err);
-        if (err instanceof UnrarError && err.reason === 'ERAR_BAD_PASSWORD') {
+        if (err instanceof ArchiveTaskError && err.badPassword) {
             window.showErrorMessage(i18n('ext.compress.wrongPassword'));
         } else {
             window.showErrorMessage((err as Error).message);

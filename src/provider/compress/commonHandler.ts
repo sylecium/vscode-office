@@ -175,8 +175,7 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
                 throw error;
             }
             if (readOnly) {
-                // The PDF viewer takes the bytes as they are, the others a plain array.
-                handler.emit('saveAs', { content: isPdfDelta(content) ? saved.bytes : [...saved.bytes] });
+                handler.emit('saveAs', { content: saved.bytes });
                 return;
             }
             if (request) {

@@ -198,15 +198,18 @@ const applyRowHeight = (rows: RowMap, ri: number, excelRow: ExcelTypes.Row) => {
     }
 };
 
-const readWorkbookSortStateXml = async (buffer: ArrayBuffer) => {
-    const zip = await JSZip.loadAsync(buffer);
+/** ExcelJS drops the sort of an autofilter, so it is read from the sheet XML, and only for the sheets that have an autofilter. */
+const readWorkbookSortStateXml = async (buffer: ArrayBuffer, filteredSheets: Set<number>) => {
     const entries = new Map<number, ReturnType<typeof readWorksheetSortStateXml>>();
+    if (filteredSheets.size === 0) return entries;
+    const zip = await JSZip.loadAsync(buffer);
     const worksheetFiles = Object.keys(zip.files)
         .map((name) => {
             const match = /^xl\/worksheets\/sheet(\d+)\.xml$/i.exec(name);
             return match ? { index: Number(match[1]) - 1, name } : null;
         })
         .filter((it): it is { index: number; name: string } => Boolean(it))
+        .filter((it) => filteredSheets.has(it.index))
         .sort((a, b) => a.index - b.index);
 
     for (let i = 0; i < worksheetFiles.length; i += 1) {
@@ -461,7 +464,11 @@ const normalizeNoteParts = async (buffer: ArrayBuffer): Promise<ArrayBuffer> => 
 const loadWithExcelJs = async (buffer: ArrayBuffer): Promise<ExcelData> => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(await normalizeNoteParts(buffer));
-    const sortStateXmlMap = await readWorkbookSortStateXml(buffer);
+    const filteredSheets = new Set<number>();
+    workbook.worksheets.forEach((worksheet, index) => {
+        if (worksheet.autoFilter) filteredSheets.add(index);
+    });
+    const sortStateXmlMap = await readWorkbookSortStateXml(buffer, filteredSheets);
     return convertExcelJsWorkbook(workbook, sortStateXmlMap);
 };
 
