@@ -10,7 +10,7 @@ const escapeText = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 const replaceElement = (element, html) => element.replaceWith(...parse(html).childNodes)
 
 /**
- * Rewrite the exported HTML into the subset that vscode-html-to-docx renders:
+ * Rewrite the exported HTML into the subset that html-to-docx renders:
  * it ignores whitespace-only text nodes (so newlines of code blocks and spaces between
  * inline elements), the img width attribute, labels, and text held by nested divs.
  */
