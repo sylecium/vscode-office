@@ -3,7 +3,6 @@ import { Handler } from '@/common/handler';
 import { assertSafeArchiveEntryPaths, planExtractTarget, resolveContainedPath, revealExtractResult } from '@/service/compress/archiveUtils';
 import { buildFileTree } from '@/service/compress/fileTree';
 import prettyBytes from '@/service/zip/pretty-bytes';
-import iconv from 'iconv-lite';
 import { mkdirSync } from 'fs';
 import { basename, dirname, parse, relative, sep } from 'path';
 import SevenZip from '7z-wasm';
@@ -255,7 +254,7 @@ function decodeSevenZipOutput(bytes: number[], encoding?: string) {
     if (!encoding || encoding === 'utf8') {
         return buffer.toString('utf8');
     }
-    return iconv.decode(buffer, encoding);
+    return new TextDecoder(encoding).decode(buffer);
 }
 
 function toMountedPath(root: string, fsPath: string) {

@@ -1,5 +1,4 @@
 import { spawn } from 'child_process';
-import iconv from 'iconv-lite';
 import type { GitExecutable } from '../types/git';
 
 export const UNABLE_TO_FIND_GIT_MSG =
@@ -84,8 +83,8 @@ function decodeGitOutput(buffer: Buffer): string {
     // Also try BIG5 (CP950, Traditional Chinese) and Shift-JIS (CP932, Japanese).
     for (const enc of ['GBK', 'BIG5', 'Shift_JIS']) {
         try {
-            const decoded = iconv.decode(buffer, enc)
-            // iconv decode never fails silently, but guard against empty result
+            const decoded = new TextDecoder(enc).decode(buffer)
+            // non-fatal decoding never throws on bad bytes, but guard against empty result
             if (decoded && decoded.length > 0) {
                 return decoded
             }

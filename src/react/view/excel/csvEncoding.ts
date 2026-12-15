@@ -1,4 +1,4 @@
-import iconv from 'iconv-lite';
+import { encodeLegacyText } from '../../../common/legacyEncoding';
 
 export type CsvEncoding = 'utf8' | 'utf8bom' | 'windows-1252' | 'gbk';
 
@@ -45,7 +45,7 @@ export function detectCsvEncoding(buffer: ArrayBuffer, language = globalThis.nav
 export function decodeCsvBuffer(buffer: ArrayBuffer): string {
     const encoding = detectCsvEncoding(buffer);
     const bytes = new Uint8Array(buffer);
-    if (encoding === 'gbk') return iconv.decode(bytes as Buffer, 'gbk');
+    if (encoding === 'gbk') return new TextDecoder('gbk').decode(bytes);
     if (encoding === 'windows-1252') {
         const { chars } = windows1252Table();
         return Array.from(bytes, (byte) => chars[byte]).join('');
@@ -56,8 +56,8 @@ export function decodeCsvBuffer(buffer: ArrayBuffer): string {
 /** `fallback` is true when the text did not fit the requested encoding and was written as UTF-8. */
 export function encodeCsvText(text: string, encoding: CsvEncoding): { bytes: Uint8Array; fallback: boolean } {
     if (encoding === 'gbk') {
-        const encoded = iconv.encode(text, 'gbk');
-        if (iconv.decode(encoded, 'gbk') === text) return { bytes: new Uint8Array(encoded), fallback: false };
+        const encoded = encodeLegacyText(text, 'gbk');
+        if (new TextDecoder('gbk').decode(encoded) === text) return { bytes: encoded, fallback: false };
     }
     if (encoding === 'windows-1252') {
         const { bytes } = windows1252Table();

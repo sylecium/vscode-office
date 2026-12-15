@@ -100,7 +100,7 @@ function convertMarkdownToHtml(filename, type, text, config) {
         highlight: function (str, lang) {
           if (lang && hljs.getLanguage(lang)) {
             try {
-              str = hljs.highlight(lang, str, true).value
+              str = hljs.highlight(str, { language: lang }).value
             } catch (error) {
               str = md.utils.escapeHtml(str)
 

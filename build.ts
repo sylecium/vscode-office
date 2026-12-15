@@ -13,7 +13,8 @@ const devExtensionTarget = process.env.OFFICE_EXTENSION_TARGET;
 const buildDesktop = isProd || devExtensionTarget !== 'web';
 const buildWeb = isProd || devExtensionTarget === 'web';
 
-const dependencies = ['html-to-docx', 'highlight.js', 'pdf-lib', 'katex', 'puppeteer-core']
+const dependencies = ['html-to-docx', 'highlight.js', 'pdf-lib', 'puppeteer-core']
+const libEntries = { 'highlight.js': 'lib/common.js' }
 const nodeBuiltinStubs = ['fs', 'child_process', 'os', 'crypto', 'stream', 'https', 'http', 'net', 'tls', 'zlib', 'events', 'util', 'buffer', 'module', 'url', 'assert', 'string_decoder']
 
 function createDesktopAssetCopyPlugins(shouldWatch: boolean) {
@@ -159,7 +160,7 @@ async function createLib() {
     }
     const points = dependencies.reduce((point, dependency) => {
         const pkgPath = resolve(`./node_modules/${dependency}/package.json`);
-        const main = JSON.parse(readFileSync(pkgPath, 'utf-8')).main ?? "index.js";
+        const main = libEntries[dependency] ?? JSON.parse(readFileSync(pkgPath, 'utf-8')).main ?? "index.js";
         const mainAbsPath = resolve(`./node_modules/${dependency}`, main);
         if (existsSync(mainAbsPath)) {
             point[dependency] = mainAbsPath;
