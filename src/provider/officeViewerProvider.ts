@@ -147,9 +147,14 @@ export class OfficeViewerProvider implements vscode.CustomEditorProvider<OfficeD
 		if (route) return ReactApp.view(webview, { route });
 	}
 
+	/** The official pdf.js viewer page, given the webview source in its CSP and our script and stylesheet next to the viewer's own. */
 	private async loadPdfViewer(webview: vscode.Webview) {
-		const html = await readExtensionText(this.context, 'resource', 'pdf', 'viewer.html');
-		webview.html = html.replace('{{baseUrl}}', this.getBaseUrl(webview, 'pdf'));
+		const html = await readExtensionText(this.context, 'resource', 'pdf', 'web', 'viewer.html');
+		const root = this.getBaseUrl(webview, 'pdf');
+		const lib = this.getBaseUrl(webview, 'lib');
+		webview.html = html
+			.replaceAll("'self'", webview.cspSource)
+			.replace('<head>', `<head><base href="${root}/web/"><link rel="stylesheet" href="${root}/extension.css"><script src="${lib}/vscode.js"></script><script src="${root}/extension.js"></script>`);
 	}
 
 	private async loadWorkspaceHtml(webviewPanel: vscode.WebviewPanel, uri: vscode.Uri, folderPath: vscode.Uri) {

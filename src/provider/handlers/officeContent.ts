@@ -156,7 +156,8 @@ export function bytesToPayloadBuffer(data: Uint8Array): number[] {
     return buffer;
 }
 
-export async function emitVirtualOfficeOpen(handler: Handler, uri: Uri): Promise<void> {
+/** The bytes go as a typed array when the viewer accepts it, which avoids the JSON copy of a plain array. */
+export async function emitVirtualOfficeOpen(handler: Handler, uri: Uri, binary = false): Promise<void> {
     const now = Date.now();
     const ext = extname(uri.fsPath);
     const readOnly = await isUriReadOnly(uri);
@@ -171,7 +172,7 @@ export async function emitVirtualOfficeOpen(handler: Handler, uri: Uri): Promise
             readOnly,
             nonce: now,
         };
-        payload.buffer = bytesToPayloadBuffer(data);
+        payload.buffer = binary ? data : bytesToPayloadBuffer(data);
         handler.emit('open', payload);
     } catch (error) {
         handler.emit('open', {
