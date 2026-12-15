@@ -201,7 +201,7 @@ export class Options {
             hotkey: "⇧⌘H",
             icon: getToolbarCodicon("line"),
             name: "line",
-            prefix: "---",
+            prefix: "***",
         }, {
             hotkey: "⇧⌘U",
             icon: getToolbarCodicon("code"),

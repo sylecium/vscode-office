@@ -148,6 +148,16 @@ const dedupeAdjacentEmptyParagraphs = (element: HTMLElement) => {
     }
 };
 
+const isEmptyListItem = (liElement: HTMLElement) => {
+    if (liElement.textContent.split(Constants.ZWSP).join("").trim() !== "") {
+        return false;
+    }
+    return !liElement.querySelector([
+        "audio", "canvas", "embed", "hr", "iframe", "img", "object", "ol", "pre", "svg", "table", "ul", "video",
+        "input:not([type='checkbox'])",
+    ].join(", "));
+};
+
 const createParagraphFromListItem = (liElement: HTMLElement) => {
     const paragraphElement = document.createElement("p");
     paragraphElement.setAttribute("data-block", "0");
@@ -297,10 +307,40 @@ export const insertBeforeBlock = (vditor: IVditor, event: KeyboardEvent, range: 
 
 export const listToggle = (vditor: IVditor, range: Range, type: string, cancel = true) => {
     const itemElement = hasClosestByMatchTag(range.startContainer, "LI");
+    const selectedBlockElements: HTMLElement[] = [];
+    const startBlockElement = hasClosestByAttribute(range.startContainer, "data-block", "0");
+    const endBlockElement = hasClosestByAttribute(range.endContainer, "data-block", "0");
+    if (startBlockElement && endBlockElement &&
+        startBlockElement.parentElement.isSameNode(endBlockElement.parentElement)) {
+        let blockElement: Element = startBlockElement;
+        while (blockElement) {
+            selectedBlockElements.push(blockElement as HTMLElement);
+            if (blockElement.isSameNode(endBlockElement)) {
+                break;
+            }
+            blockElement = blockElement.nextElementSibling;
+        }
+    }
     vditor[vditor.currentMode].element.querySelectorAll("wbr").forEach((wbr) => {
         wbr.remove();
     });
-    range.insertNode(document.createElement("wbr"));
+    const keepSelection = !range.collapsed;
+    if (keepSelection) {
+        // The list conversion rebuilds the blocks, so mark the start and end to restore the selection
+        const endRange = range.cloneRange();
+        endRange.collapse(false);
+        const endElement = document.createElement("wbr");
+        endElement.setAttribute("data-type", "list-selection-end");
+        endRange.insertNode(endElement);
+
+        const startRange = range.cloneRange();
+        startRange.collapse(true);
+        const startElement = document.createElement("wbr");
+        startElement.setAttribute("data-type", "list-selection-start");
+        startRange.insertNode(startElement);
+    } else {
+        range.insertNode(document.createElement("wbr"));
+    }
 
     if (cancel && itemElement) {
         // Cancel
@@ -317,25 +357,24 @@ export const listToggle = (vditor: IVditor, range: Range, type: string, cancel =
     } else {
         if (!itemElement) {
             // Add
-            let blockElement = hasClosestByAttribute(range.startContainer, "data-block", "0");
-            if (!blockElement) {
+            if (selectedBlockElements.length === 0) {
                 vditor[vditor.currentMode].element.querySelector("wbr").remove();
-                blockElement = vditor[vditor.currentMode].element.querySelector("p");
+                const blockElement = vditor[vditor.currentMode].element.querySelector("p");
                 blockElement.innerHTML = "<wbr>";
+                selectedBlockElements.push(blockElement);
             }
-            if (type === "check") {
-                blockElement.insertAdjacentHTML("beforebegin",
-                    `<ul data-block="0"><li class="vditor-task"><input type="checkbox" /> ${blockElement.innerHTML}</li></ul>`);
-                blockElement.remove();
-            } else if (type === "list") {
-                blockElement.insertAdjacentHTML("beforebegin",
-                    `<ul data-block="0"><li>${blockElement.innerHTML}</li></ul>`);
-                blockElement.remove();
-            } else if (type === "ordered-list") {
-                blockElement.insertAdjacentHTML("beforebegin",
-                    `<ol data-block="0"><li>${blockElement.innerHTML}</li></ol>`);
-                blockElement.remove();
-            }
+            let listHTML = "";
+            selectedBlockElements.forEach((blockElement) => {
+                if (type === "check") {
+                    listHTML += `<li class="vditor-task"><input type="checkbox" /> ${blockElement.innerHTML}</li>`;
+                } else {
+                    listHTML += `<li>${blockElement.innerHTML}</li>`;
+                }
+            });
+            const listTagName = type === "ordered-list" ? "ol" : "ul";
+            selectedBlockElements[0].insertAdjacentHTML("beforebegin",
+                `<${listTagName} data-block="0">${listHTML}</${listTagName}>`);
+            selectedBlockElements.forEach((blockElement) => blockElement.remove());
         } else {
             // Toggle
             if (type === "check") {
@@ -347,7 +386,14 @@ export const listToggle = (vditor: IVditor, range: Range, type: string, cancel =
             } else {
                 if (itemElement.querySelector("input")) {
                     itemElement.parentElement.querySelectorAll("li").forEach((item) => {
-                        item.querySelector("input").remove();
+                        const inputElement = item.querySelector("input");
+                        if (inputElement) {
+                            const nextSibling = inputElement.nextSibling;
+                            inputElement.remove();
+                            if (nextSibling && nextSibling.nodeType === 3 && nextSibling.textContent.startsWith(" ")) {
+                                nextSibling.textContent = nextSibling.textContent.substring(1);
+                            }
+                        }
                         item.classList.remove("vditor-task");
                     });
                 }
@@ -364,6 +410,18 @@ export const listToggle = (vditor: IVditor, range: Range, type: string, cancel =
                 element.innerHTML = itemElement.parentElement.innerHTML;
                 itemElement.parentElement.parentNode.replaceChild(element, itemElement.parentElement);
             }
+        }
+    }
+    if (keepSelection) {
+        const editorElement = vditor[vditor.currentMode].element;
+        const startElement = editorElement.querySelector('[data-type="list-selection-start"]');
+        const endElement = editorElement.querySelector('[data-type="list-selection-end"]');
+        if (startElement && endElement) {
+            range.setStartAfter(startElement);
+            range.setEndBefore(endElement);
+            startElement.remove();
+            endElement.remove();
+            setSelectionFocus(range);
         }
     }
 };
@@ -680,6 +738,18 @@ export const fixList = (range: Range, vditor: IVditor, pElement: HTMLElement | f
                 liElement.parentElement.replaceWith(paragraphElement);
             }
             dedupeAdjacentEmptyParagraphs(paragraphElement);
+            setRangeByWbr(vditor[vditor.currentMode].element, range);
+            recordHistoryChange(vditor);
+            event.preventDefault();
+            return true;
+        }
+
+        // Enter on the empty last item of a nested list turns it into a paragraph of the parent item
+        if (!isCtrl(event) && !event.shiftKey && !event.altKey && event.key === "Enter" && range.collapsed &&
+            !liElement.nextElementSibling && liElement.parentElement.parentElement.tagName === "LI" &&
+            isEmptyListItem(liElement)) {
+            recordHistoryPosition(vditor);
+            replaceListItemWithEmptyBlock(liElement);
             setRangeByWbr(vditor[vditor.currentMode].element, range);
             recordHistoryChange(vditor);
             event.preventDefault();
@@ -1346,6 +1416,12 @@ const exitBlockquoteForward = (range: Range, topBlockquote: HTMLElement, blockqu
         focusBlockquoteAdjacent(range, nextElement, true);
         return;
     }
+    const nextItemElement = !nextElement && blockElement.parentElement.tagName === "LI" ?
+        blockElement.parentElement.nextElementSibling : null;
+    if (nextItemElement?.tagName === "LI") {
+        focusBlockquoteAdjacent(range, nextItemElement as HTMLElement, true);
+        return;
+    }
     range.setStartAfter(blockElement);
     range.collapse(true);
     setSelectionFocus(range);
@@ -1361,6 +1437,11 @@ const exitBlockquoteBackward = (range: Range, topBlockquote: HTMLElement, blockq
     range.setStartBefore(blockElement);
     range.collapse(true);
     setSelectionFocus(range);
+};
+
+// A quote opening a list item hands ArrowUp over to the browser so that the caret reaches the previous item
+const isFirstInListItem = (element: HTMLElement) => {
+    return element.parentElement.tagName === "LI" && !element.previousElementSibling;
 };
 
 const insertAfterBlockquoteLine = (vditor: IVditor, event: KeyboardEvent, range: Range, lineElement: HTMLElement,
@@ -1406,9 +1487,13 @@ const insertBeforeBlockquoteLine = (vditor: IVditor, event: KeyboardEvent, range
             const previousElement = getBlockquoteAdjacentSibling(lineElement, "prev");
             if (previousElement && previousElement.tagName !== "TABLE" && !previousElement.getAttribute("data-type")) {
                 focusBlockquoteAdjacent(range, previousElement, false);
+            } else if (event.key === "ArrowUp" && isFirstInListItem(topBlockquote || blockquoteElement)) {
+                return false;
             } else {
                 exitBlockquoteBackward(range, topBlockquote, blockquoteElement);
             }
+        } else if (event.key === "ArrowUp" && isFirstInListItem(topBlockquote || blockquoteElement)) {
+            return false;
         } else {
             exitBlockquoteBackward(range, topBlockquote, blockquoteElement);
         }
@@ -1727,6 +1812,12 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
             return ["", Lute.WalkContinue];
         }
 
+        const parent = node.__internal_object__.Parent;
+        // The destination of a link reference comes from its definition, do not render it again at the reference
+        if (parent.Type === 33 && parent.LinkType === 3) {
+            return ["", Lute.WalkContinue];
+        }
+
         const src = node.TokensStr();
         if (node.__internal_object__.Parent.Type === 34 && src && src.indexOf("file://") === -1 &&
             vditor.options.upload.linkToImgUrl) {
@@ -1806,7 +1897,13 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
     // process code
     const code = processPasteCode(textHTML, textPlain, vditor.currentMode, vscodeEditorData);
     const codeElement = hasClosestByMatchTag(event.target, "CODE");
-    if (codeElement) {
+    const cellElement = vditor.currentMode === "wysiwyg" &&
+        (hasClosestByMatchTag(getEditorRange(vditor).startContainer, "TD") ||
+            hasClosestByMatchTag(getEditorRange(vditor).startContainer, "TH"));
+    if (cellElement && /[\r\n]/.test(textPlain)) {
+        // Line breaks in a table cell are br, otherwise spinning parses them as new table rows
+        insertHTML(Lute.EscapeHTMLStr(textPlain).replace(/\r\n|\r|\n/g, "<br>"), vditor);
+    } else if (codeElement) {
         // Pasting inside code
         const position = getSelectPosition(event.target, vditor[vditor.currentMode].element);
         if (codeElement.parentElement.tagName !== "PRE") {

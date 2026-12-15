@@ -16,6 +16,7 @@ import {
 import { paste } from "../util/fixBrowserBehavior";
 import { insertPastedCode } from "../util/processCode";
 import { hasClosestByClassName } from "../util/hasClosest";
+import { hasClosestByHeadings } from "../util/hasClosestByHeadings";
 import { isDeleteInput, recordHistoryChange } from "../util/instantHistory";
 import { flushBufferedHistoryDeferred, trackHistoryInputFromEvent } from "../util/historyInputBuffer";
 import {
@@ -48,6 +49,28 @@ import { input } from "./input";
 import { processAfterRender, processHint } from "./process";
 import { initBlockHandle } from "../wysiwyg/blockHandle";
 import { initTableHandle } from "../wysiwyg/tableHandle";
+
+const getHeadingMarker = (headingElement: Element) => {
+    return Array.from(headingElement.children).find((item) => item.getAttribute("data-type") === "heading-marker");
+};
+
+const restoreHeadingMarker = (sourceHeading: HTMLElement | false, copiedHeading?: HTMLElement) => {
+    if (!sourceHeading || !copiedHeading || sourceHeading.tagName !== copiedHeading.tagName ||
+        sourceHeading.getAttribute("data-marker") !== copiedHeading.getAttribute("data-marker") ||
+        copiedHeading.textContent.trim() === "" || getHeadingMarker(copiedHeading)) {
+        return;
+    }
+
+    const markerElement = getHeadingMarker(sourceHeading);
+    if (!markerElement) {
+        return;
+    }
+    if (sourceHeading.firstElementChild === markerElement) {
+        copiedHeading.insertBefore(markerElement.cloneNode(true), copiedHeading.firstChild);
+    } else if (sourceHeading.lastElementChild === markerElement) {
+        copiedHeading.appendChild(markerElement.cloneNode(true));
+    }
+};
 
 class IR {
     public range: Range;
@@ -120,6 +143,9 @@ class IR {
         const tempElement = document.createElement("div");
         tempElement.appendChild(cloneWikilinkCopyContents(range, vditor.ir.element));
         sanitizeCodeBlocksInCopyFragment(tempElement, vditor.ir.element, range);
+        const copiedHeadings = tempElement.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6");
+        restoreHeadingMarker(hasClosestByHeadings(range.startContainer), copiedHeadings.item(0));
+        restoreHeadingMarker(hasClosestByHeadings(range.endContainer), copiedHeadings.item(copiedHeadings.length - 1));
 
         event.clipboardData.setData("text/plain", vditor.lute.VditorIRDOM2Md(tempElement.innerHTML).trim());
         event.clipboardData.setData("text/html", "");

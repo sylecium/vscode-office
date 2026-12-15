@@ -1,4 +1,5 @@
 import {buildEditorHtmlForMarkdown, restoreVoidHtmlInlineTokens} from "../codeBlock/codeMirrorManager";
+import {code160to32} from "../util/code160to32";
 import {formatMs, logPerf} from "../util/log";
 
 export const getMarkdown = (vditor: IVditor) => {
@@ -13,9 +14,9 @@ export const getMarkdown = (vditor: IVditor) => {
     stepStart = debug ? performance.now() : 0;
     let markdown = "";
     if (vditor.currentMode === "wysiwyg") {
-        markdown = vditor.lute.VditorDOM2Md(html);
+        markdown = code160to32(vditor.lute.VditorDOM2Md(html));
     } else if (vditor.currentMode === "ir") {
-        markdown = vditor.lute.VditorIRDOM2Md(html);
+        markdown = code160to32(vditor.lute.VditorIRDOM2Md(html));
     }
     markdown = restoreVoidHtmlInlineTokens(markdown, voidHtmlSources);
     const toMarkdownMs = debug ? performance.now() - stepStart : 0;

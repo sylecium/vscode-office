@@ -1,3 +1,4 @@
+import {Constants} from "../constants";
 import {getMarkdown} from "../markdown/getMarkdown";
 import {fireContentInput} from "../util/saveToolbarState";
 import {removeCurrentToolbar} from "../toolbar/setToolbar";
@@ -107,15 +108,68 @@ export const processHeading = (vditor: IVditor, value: string) => {
     }
 };
 
+// Offsets ignore the zero-width spaces that rendering inserts, so they stay valid across a re-render
+const stripZwsp = (text: string) => text.split(Constants.ZWSP).join("");
+
+const getTextOffset = (blockElement: HTMLElement, container: Node, offset: number) => {
+    const preRange = document.createRange();
+    preRange.selectNodeContents(blockElement);
+    preRange.setEnd(container, offset);
+    return stripZwsp(preRange.toString()).length;
+};
+
+const selectTextOffsets = (blockElement: HTMLElement, start: number, end: number) => {
+    const range = document.createRange();
+    const walker = document.createTreeWalker(blockElement, NodeFilter.SHOW_TEXT);
+    const nodeOffset = (text: string, count: number) => {
+        let offset = 0;
+        while (count > 0 && offset < text.length) {
+            if (text[offset++] !== Constants.ZWSP) {
+                count--;
+            }
+        }
+        return offset;
+    };
+    let startFound = false;
+    let index = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const next = index + stripZwsp(node.textContent).length;
+        if (!startFound && start < next) {
+            range.setStart(node, nodeOffset(node.textContent, start - index));
+            startFound = true;
+        }
+        if (startFound && end <= next) {
+            range.setEnd(node, nodeOffset(node.textContent, end - index));
+            setSelectionFocus(range);
+            return;
+        }
+        index = next;
+    }
+};
+
 const removeInline = (range: Range, vditor: IVditor, type: string) => {
     const inlineElement = hasClosestByAttribute(range.startContainer, "data-type", type) as HTMLElement;
     if (inlineElement) {
+        const keepSelection = !range.collapsed;
         inlineElement.firstElementChild.remove();
         inlineElement.lastElementChild.remove();
+        if (keepSelection) {
+            const endRange = range.cloneRange();
+            endRange.collapse(false);
+            endRange.insertNode(document.createElement("wbr"));
+        }
         range.insertNode(document.createElement("wbr"));
         const tempElement = document.createElement("div");
         tempElement.innerHTML = vditor.lute.SpinVditorIRDOM(inlineElement.outerHTML);
         inlineElement.outerHTML = tempElement.firstElementChild.innerHTML.trim();
+        if (keepSelection) {
+            // setRangeByWbr consumes the end marker, the start marker is left
+            setRangeByWbr(vditor.ir.element, range);
+            const startWbrElement = vditor.ir.element.querySelector("wbr");
+            range.setStartBefore(startWbrElement);
+            startWbrElement.remove();
+            setSelectionFocus(range);
+        }
     }
 };
 
@@ -196,6 +250,7 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
         } else if (commandName === "italic" || commandName === "bold" || commandName === "strike"
             || commandName === "inline-code" || commandName === "code" || commandName === "table") {
             let html;
+            let keptSelection: { start: number, end: number } | undefined;
             if (range.toString() === "") {
                 html = `${prefix}<wbr>${suffix}`;
             } else {
@@ -203,6 +258,12 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
                     html = `${prefix}${range.toString()}<wbr>${suffix}`;
                 } else {
                     html = `${prefix}${range.toString()}${suffix}<wbr>`;
+                    // Keep the text selected so that bold, italic... can be chained
+                    if (blockElement && blockElement.contains(range.endContainer)) {
+                        const start = getTextOffset(blockElement, range.startContainer, range.startOffset)
+                            + prefix.length;
+                        keptSelection = {end: start + range.toString().length, start};
+                    }
                 }
                 range.deleteContents();
             }
@@ -214,6 +275,12 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
             spanElement.innerHTML = html;
             range.insertNode(spanElement);
             input(vditor, range);
+            if (keptSelection) {
+                const renderedBlockElement = hasClosestBlock(getEditorRange(vditor).startContainer);
+                if (renderedBlockElement) {
+                    selectTextOffsets(renderedBlockElement, keptSelection.start, keptSelection.end);
+                }
+            }
 
             if (commandName === "table") {
                 range.selectNodeContents(getSelection().getRangeAt(0).startContainer.parentElement);
