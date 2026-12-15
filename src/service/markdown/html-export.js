@@ -14,7 +14,7 @@ export async function exportHtml(exportFilePath, data) {
 export async function exportDocx(exportFilePath, data, config) {
     console.log("[pretty-md-pdf] Exported to file: " + exportFilePath)
     const html = await replaceDynamicContentWithImages(data, config, exportFilePath)
-    const htmlToDocx = require("vscode-html-to-docx");
+    const htmlToDocx = require("html-to-docx");
     const { primaryFontName } = require("./exportTheme");
     const style = (config && config.style) || {};
     const docxOptions = {};
