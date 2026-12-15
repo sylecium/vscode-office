@@ -31,6 +31,8 @@ export default defineConfig(({ command, mode }) => ({
       buffer: 'buffer',
       stream: resolve(cwd, 'src/react/shims/nodeStream.ts'),
       util: resolve(cwd, 'src/react/shims/nodeUtil.ts'),
+      'jszip/dist/jszip': 'jszip/dist/jszip.min.js',
+      jszip: 'jszip/dist/jszip.min.js',
     },
   },
   optimizeDeps: {

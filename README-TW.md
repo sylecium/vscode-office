@@ -80,7 +80,7 @@ Office Viewer 內建完整的 Git 歷史工作區，讓你無需離開 VS Code �
 ```bash
 git clone https://github.com/cweijan/vscode-office.git
 cd vscode-office
-npm install
+bun install
 ```
 
 ### 開發除錯
@@ -88,7 +88,7 @@ npm install
 **桌面端擴充功能**（完整功能）：
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 在 VS Code 中按 `F5`，或在「執行和偵錯」中選擇 **Extension**。
@@ -96,7 +96,7 @@ npm run dev
 **Web 端擴充功能**（瀏覽器中的 Markdown、HTML、YAML）：
 
 ```bash
-npm run dev:web
+bun run dev:web
 ```
 
 在「執行和偵錯」中選擇 **Extension (Web)**。
@@ -104,8 +104,8 @@ npm run dev:web
 ### 建置與打包
 
 ```bash
-npm run build    # 生產建置
-npm run package  # 產生 .vsix
+bun run build    # 生產建置
+bun run package  # 產生 .vsix
 ```
 
 ## Credits

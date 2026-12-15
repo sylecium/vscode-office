@@ -16,7 +16,6 @@
 	"ext.markdown.noClipboardImage": "クリップボードに画像がありません。",
 	"ext.markdown.noPasteDirectory": "ディレクトリの貼り付けはサポートされていません。",
 	"ext.markdown.installXclip": "先に xclip コマンドをインストールしてください。",
-	"ext.markdown.wikilinkNotFound": "ウィキリンクのターゲットが見つかりません: $1",
 	"ext.markdown.linkFileNotFound": "ファイルが見つかりません: $1",
 	"ext.markdown.linkOpenFailed": "ファイル $1 を開けません: $2",
 	"ext.markdown.aiRequiresVscode": "AI 機能には VS Code 1.90 以降と言語モデル拡張機能が必要です。",

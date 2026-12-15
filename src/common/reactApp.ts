@@ -25,7 +25,6 @@ export class ReactApp {
     public static async view(webview: vscode.Webview, option: ViewOption) {
         const html = await this.readContent();
         const iconConfig = await IconService.getInstance().getWebviewConfig(this.context, webview);
-        // Sponsor banner disabled in this build: SponsorBar/Sponsor render nothing without sponsorBaseUrl.
         webview.html = this.buildPath(this.withCsp(html, webview, option.route), webview)
             .replace(`{{configs}}`, JSON.stringify({
                 ...option,

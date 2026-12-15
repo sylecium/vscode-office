@@ -8,7 +8,7 @@ import {
     type Entry,
     type FileEntry,
 } from '@zip.js/zip.js';
-import iconv from 'iconv-lite';
+import { encodeLegacyText } from '@/common/legacyEncoding';
 import { mkdirSync, writeFileSync } from 'fs';
 import { basename, resolve } from 'path';
 import prettyBytes from './pretty-bytes';
@@ -44,7 +44,7 @@ function getReaderOptions(encoding?: string) {
     if (!encoding || encoding === 'utf8') return { filenameEncoding: 'utf-8' };
     return {
         filenameEncoding: encoding,
-        decodeText: (value: Uint8Array) => iconv.decode(Buffer.from(value), encoding),
+        decodeText: (value: Uint8Array) => new TextDecoder(encoding).decode(value),
     };
 }
 
@@ -52,7 +52,7 @@ function getWriterOptions(encoding?: string) {
     if (!encoding || encoding === 'utf8') return {};
     return {
         useUnicodeFileNames: false,
-        encodeText: (value: string) => new Uint8Array(iconv.encode(value, encoding)),
+        encodeText: (value: string) => encodeLegacyText(value, encoding),
     };
 }
 

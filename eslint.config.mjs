@@ -1,6 +1,7 @@
 import tseslint from "@typescript-eslint/eslint-plugin";
 import globals from "globals";
 import { importX } from "eslint-plugin-import-x";
+import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import reactPlugin from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefreshModule from "eslint-plugin-react-refresh";
@@ -36,9 +37,13 @@ export default [
 		},
 		settings: {
 			...importX.flatConfigs.typescript.settings,
+			"import-x/resolver-next": [
+				createTypeScriptImportResolver({ noWarnOnMultipleProjects: true, project: ["tsconfig.json", "src/react/tsconfig.json"] }),
+			],
 		},
 		rules: {
 			"unused-imports/no-unused-imports": "error",
+			"import-x/no-cycle": "error",
 			"@typescript-eslint/no-var-requires": "off",
 			"@typescript-eslint/no-unused-vars": "off",
 			"@typescript-eslint/no-empty-function": "off",

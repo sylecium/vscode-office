@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { handler } from '../../util/vscode';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent';
 import { observeVscodeThemeChange } from '../../util/vscodeTheme';
-import SponsorBar from '../components/SponsorBar';
 import { buildMindElixirTheme } from './mindElixirTheme';
 import { parseXmind, XmindDocument, XmindSheet } from './xmindParser';
 import './XmindViewer.css';
@@ -293,7 +292,6 @@ export default function XmindViewer() {
                             )}
                             <div ref={mapRef} className="xmind-map" />
                             <div className="xmind-map-footer">
-                                <SponsorBar placement="left" />
                                 <Button
                                     type="text"
                                     size="small"

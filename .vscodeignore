@@ -20,6 +20,7 @@ public/
 lib.js
 vite/
 backlog.md
+audit.md
 bun.lock
 yarn.lock
 pnpm-lock.yaml
@@ -36,7 +37,6 @@ eslint.config.mjs
 index.html
 README-*.md
 image/README*/**
-resource/sponsor/**
 
 graphify-out/**
 **/graphify-out/**
