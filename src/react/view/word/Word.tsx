@@ -72,12 +72,7 @@ export default function Word() {
     };
 
     const emitSave = useCallback((buffer: ArrayBuffer) => {
-        const bytes = new Uint8Array(buffer);
-        const content: number[] = new Array(bytes.length);
-        for (let i = 0; i < bytes.length; i++) {
-            content[i] = bytes[i];
-        }
-        handler.emit("save", content);
+        handler.emit("save", new Uint8Array(buffer));
     }, []);
 
     /** Resolves to true once the file content went to the host. */

@@ -8,13 +8,12 @@
 
 ## Suivi des composants forkés ou copiés
 
-Aucun n'a de suivi automatique des versions amont (relevé au 15 décembre 2026). Le détail, les écarts et la stratégie proposée sont dans [audit.md](audit.md).
+La provenance, les écarts locaux et la marche à suivre de chaque composant sont dans [UPSTREAM.md](UPSTREAM.md). Un workflow hebdomadaire ([upstream.yml](.github/workflows/upstream.yml)) ouvre une issue quand l'amont publie une version que ce fichier ne dit pas avoir examinée. Les dépendances npm sont suivies par Renovate ([renovate.json](renovate.json)).
 
-- Visionneuse PDF ([resource/pdf/](resource/pdf)) : pdf.js 6.5.438, identique à l'amont hors `extension.js` et `extension.css`.
-- Vditor ([vditor/src](vditor/src)) : base 4.0.0 modifiée localement (167 fichiers). Amont en 4.0.1, seul `inlineMath` reste à porter. Le moteur Lute (`vditor/src/js/lute`) est un binaire 1.7.3 non reproductible, l'amont est en 1.7.8.
+Reste à faire, hors outillage :
+
+- Vditor : l'option `inlineMath` de 4.0.1 attend une mise à jour de Lute (1.7.3 n'a pas `SetInlineMath`).
 - `@cweijan/exceljs` 5.0.3 : fork d'exceljs (amont 4.4.0), sources introuvables.
-- `xlsx` vient d'un tarball du CDN de SheetJS, que le gestionnaire de paquets ne met pas à jour.
-- `html-to-docx` 2.0.0 est une dépendance directe (le fork `vscode-html-to-docx` a disparu).
 
 ## Décisions à prendre
 

@@ -109,9 +109,10 @@ async function runBuild(shouldWatch, options) {
 function buildDesktopExtension() {
     const shouldWatch = !isProd && devExtensionTarget !== 'web';
     return runBuild(shouldWatch, {
-        entryPoints: ['./src/extension.ts'],
+        // The archive worker is a second entry: a worker thread loads its own file.
+        entryPoints: { extension: './src/extension.ts', archiveWorker: './src/service/compress/archiveWorker.ts' },
         bundle: true,
-        outfile: "out/extension.js",
+        outdir: "out",
         external: ['vscode', ...dependencies],
         format: 'cjs',
         platform: 'node',

@@ -1,0 +1,41 @@
+name: Upstream watch
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22.x
+    - id: check
+      run: |
+        status=0
+        node scripts/check-upstream.mjs > report.md || status=$?
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        cat report.md
+        [ "$status" -le 1 ]
+    - name: Open or refresh the issue
+      if: steps.check.outputs.status == '1'
+      run: |
+        gh label create upstream --description "Upstream release to review" --color 0e8a16 || true
+        number=$(gh issue list --label upstream --state open --json number --jq '.[0].number')
+        if [ -n "$number" ]; then
+          gh issue edit "$number" --body-file report.md
+        else
+          gh issue create --label upstream --title "Upstream updates to review" --body-file report.md
+        fi
+    - name: Close the issue once everything is reviewed
+      if: steps.check.outputs.status == '0'
+      run: |
+        for number in $(gh issue list --label upstream --state open --json number --jq '.[].number'); do
+          gh issue close "$number" --comment "UPSTREAM.md is up to date with upstream."
+        done

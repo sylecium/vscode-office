@@ -65,6 +65,10 @@ export default defineConfig(({ mode }) => {
         targets: [
           { src: "src/css", dest: ".", rename: { stripBase: 1 } },
           { src: "src/js", dest: ".", rename: { stripBase: 1 } },
+          { src: "../node_modules/mermaid/dist/mermaid.min.js", dest: "js/mermaid", rename: { stripBase: true } },
+          { src: "../node_modules/katex/dist/katex.min.{js,css}", dest: "js/katex", rename: { stripBase: true } },
+          { src: "../node_modules/katex/dist/contrib/mhchem.min.js", dest: "js/katex", rename: { stripBase: true } },
+          { src: "../node_modules/katex/dist/fonts/*.woff2", dest: "js/katex/fonts", rename: { stripBase: true } },
         ],
       }),
       copyBuildToResource(),

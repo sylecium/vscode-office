@@ -204,6 +204,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const documentSync = new MarkdownDocumentSync(nextContent => this.updateTextDocument(document, nextContent));
         let documentSyncTimer: ReturnType<typeof setTimeout> | undefined;
         let pendingDocumentSync: string | undefined;
+        let lastDiskStat: { mtime: number; size: number } | undefined;
         const flushDocumentSync = async () => {
             if (documentSyncTimer) {
                 clearTimeout(documentSyncTimer);
@@ -289,8 +290,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         }).on("fileChange", async () => {
             // The text document is not always reloaded when another process writes the file.
             if (pendingDocumentSync !== undefined || documentSync.isWriting()) return;
+            // A save raises several change events; the file is read once per distinct modification time and size.
+            const stat = await vscode.workspace.fs.stat(uri).then(info => info, () => undefined);
+            if (stat && lastDiskStat?.mtime === stat.mtime && lastDiskStat.size === stat.size) return;
             const disk = await readDiskText(uri);
             if (disk === undefined) return;
+            lastDiskStat = stat && { mtime: stat.mtime, size: stat.size };
             if (disk === content || documentSync.isWriteback(disk)) {
                 diskBaseline = disk;
                 return;

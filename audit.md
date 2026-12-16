@@ -262,3 +262,43 @@ Reste à faire :
 - action 7 avec un inventaire fiable des icônes ou un passage en woff2 ;
 - décision sur la minification de pdf.js (hors lot) ;
 - vérifié dans un VS Code isolé (Xvfb, paquet du lot 2, associations d'éditeur explicites) : onglet Epub (alias `jszip`, chapitre rendu), CSV GBK avec la locale `zh-cn` (texte chinois décodé par `TextDecoder` dans Electron) et vue zip (liste des entrées, sans bloc Sponsor). Non vérifié : zip à noms GBK, export PDF et HTML Markdown (coloration, KaTeX), `TextDecoder` avec `big5` et `shift_jis`, icônes de la boîte de dialogue IA de Vditor.
+
+### Lot 3 (15 décembre 2026), appliqué sauf `retainContextWhenHidden`, non commité
+
+Branche `perf/runtime`. Le retrait de `retainContextWhenHidden` est écarté à la demande (l'état des onglets cachés est conservé).
+
+| Action | État | Détail et vérifications |
+|---|---|---|
+| `Uint8Array` à la place de `number[]` | faite | envois de sauvegarde de Word, Excel (xlsx, xls, ods, csv, save as), Parquet et Xmind, et réponse `saveAs` de l'hôte en lecture seule. L'hôte garde `new Uint8Array(content)`, qui accepte les deux formes. Vérifié dans un VS Code isolé : une cellule modifiée dans un xlsx puis Ctrl+S, le fichier sur disque est un zip valide qui contient la nouvelle valeur. Non vérifié individuellement : Word, Parquet, Xmind, csv (même mécanisme) |
+| `iconConfig` réservé à `zip` et `gitHistory` | faite | [reactApp.ts](src/common/reactApp.ts). Seuls `compress/FileTypeIcon` et `CommitDetailFileView` lisent les cartes d'icônes. Vérifié : les icônes de fichiers s'affichent toujours dans les vues 7z et rar |
+| Garde-fou CSV | fait | au-delà de 20 Mo, une boîte de dialogue propose l'éditeur texte (action principale, `editInVSCode`) ou « Ouvrir quand même », textes dans les 5 locales du tableur. Vérifié avec un CSV de 26 Mo |
+| 7z et rar dans un `worker_threads` | fait | [archiveWorker.ts](src/service/compress/archiveWorker.ts) (second point d'entrée esbuild, `out/archiveWorker.js`) et [archiveWorkerClient.ts](src/service/compress/archiveWorkerClient.ts). Le worker compile `7zz.wasm` une fois (`instantiateWasm`), puis chaque appel ne fait qu'instancier : 78 ms pour le premier appel, 4 à 6 ms ensuite. Il s'arrête après 30 s d'inactivité. Pour le rar, l'extracteur n'est plus conservé dans l'hôte : chaque listage ou extraction relit l'archive dans le worker (octets transmis seulement hors schéma `file`). `resolveContainedPath` est déplacée dans [containedPath.ts](src/service/compress/containedPath.ts) pour ne pas importer `vscode` dans le worker. Vérifié : listage, extraction et erreur d'un 7z réel, listage et extraction d'un rar construit à la main, ouverture des deux dans le VS Code isolé. Non vérifié : archives avec mot de passe, noms dans un autre encodage |
+| `sortState` du xlsx | fait | le zip n'est plus relu ni décompressé que pour les feuilles qui ont un `autoFilter` (la valeur de tri n'est utilisée que dans ce cas) |
+| Miniatures PowerPoint | faites | rendues à la demande quand elles approchent de la zone visible (`IntersectionObserver`), les rendus du viewer sont sérialisés et l'index courant est suivi à part (un rendu de miniature déplace le viewer). Vérifié sur un deck de 40 diapositives : navigation au clic, flèches et défilement de la liste |
+| Markdown : relecture conditionnelle | faite | `fileChange` compare `mtime` et taille à ceux de la dernière lecture avant de relire le fichier. Non vérifié dans un VS Code (le test d'une modification externe n'a pas été fait) |
+
+Découverte hors lot : le viewer PowerPoint ne s'ouvrait pas du tout dans le paquet de départ (`Could not resolve "chart.js/auto" imported by "pptxviewjs"`, chunk vide, même erreur dans l'ancien `.vsix`). `chart.js` avait été retirée de `package.json` par le commit 02299f7. Rajoutée en dépendance (`^4.6.3`) : le chunk PowerPoint passe de 666 Ko à 1 109 Ko bruts et le `.vsix` de 11 780 066 à 11 930 612 octets (+150 Ko). Les autres actions du lot n'ont pas de gain de taille, leur effet porte sur la RAM, le CPU et le gel de l'hôte, non mesurés. À trancher : garder `chart.js` ou retirer le support des graphiques PowerPoint.
+
+### Lot 4 (16 décembre 2026), appliqué, non commité
+
+Branche `chore/upstream-tracking`, issue de `perf/runtime`.
+
+| Action | État | Détail et vérifications |
+|---|---|---|
+| Renovate | faite | [renovate.json](renovate.json) : passage hebdomadaire, mineures et correctifs de développement groupés, PR et étiquette à part pour les `overrides`, étiquette `copied-asset` pour `mermaid` et `katex`, `@types/vscode` exclu (il doit suivre `engines.vscode`). Configuration validée par `renovate-config-validator`. Renovate gère `bun.lock`. L'application GitHub Renovate reste à installer sur le dépôt |
+| `UPSTREAM.md` | fait | [UPSTREAM.md](UPSTREAM.md) : tableau (embarqué, amont examiné, source, écart) et une section par composant, avec dates, fichiers locaux, omissions volontaires et marche à suivre. Lu par le script de veille |
+| Workflow de veille | fait | [upstream.yml](.github/workflows/upstream.yml) chaque lundi : `scripts/check-upstream.mjs` compare pdf.js, Vditor, Lute, Mermaid, KaTeX, Vineflower, SheetJS et la branche `dev` de cweijan, ouvre ou met à jour une issue `upstream`, la ferme quand le tableau est à jour. Les deux cas ont été simulés (version en retard, tête de `dev` en retard). Non exécuté dans GitHub Actions. Les issues doivent être activées sur le dépôt (désactivées par défaut sur un fork) |
+| `update-pdfjs` | fait | [scripts/update-pdfjs.mjs](scripts/update-pdfjs.mjs) : télécharge la release, remplace les fichiers déjà présents, signale les absents et les nouveaux, laisse `extension.*` et `locale.json`. `--check` vérifie l'identité : 0 écart sur 6.5.438 (a retrouvé les omissions volontaires : wasm QuickJS, replis, 4 images non référencées). Essai de mise à jour vers 6.4.299 puis retour par `git restore` |
+| Diff de Vditor | fait | [scripts/diff-vditor.mjs](scripts/diff-vditor.mjs) : rejoue le delta amont sur `vditor/src` avec `git merge-file`, sans rien écrire. Sur 4.0.0 vers 4.0.1 : 9 fichiers, tous examinés (`inlineMath` bloquée par Lute, blockquotes et callouts non repris, 3 fichiers de méthodes statiques inutilisés). Les décisions sont dans UPSTREAM.md |
+| Mermaid et KaTeX en npm | fait | `mermaid` 11.17.2 et `katex` 0.19.1 en devDependencies, copiés par [vditor/vite.config.ts](vditor/vite.config.ts) dans `dist/js`. Les 24 fichiers de `vditor/src/js/mermaid` et `katex` sont supprimés (3,9 Mo de sources). `resource/markdown/dist/js` est identique octet à octet à celui d'avant, le `.vsix` fait 11 930 726 octets (+114 octets). Coût : une centaine de paquets de plus à l'installation (dépendances de Mermaid) |
+| plantuml-encoder | écartée | la copie de Vditor et le paquet npm 1.4.0 donnent des sorties différentes sur les mêmes textes : pas un remplacement direct, 29 Ko seulement. Consignée dans UPSTREAM.md |
+| Correctifs de la branche `dev` | faits | titre d'image synchronisé par un effet ([Image.tsx](src/react/view/image/Image.tsx)), clic sur une iframe hors de l'éditeur HTML ([htmlInlineEditor.ts](vditor/src/ts/htmlInline/htmlInlineEditor.ts)), `pointer-events` des iframes ([_obsidian.less](vditor/src/assets/less/_obsidian.less)). Node 22 en CI déjà en place. Non vérifiés dans un VS Code |
+| Lute | provenance seule | consignée dans UPSTREAM.md (1.7.3, go1.17.13 ; Vditor 4.0.1 livre la 1.7.6, l'amont est en 1.7.8). Pas de recompilation |
+| `patch-package` | écarté | aucun correctif npm |
+
+Vérifications : `typecheck`, eslint, 95 tests et build de production verts, paquet sans `UPSTREAM.md`, `renovate.json` ni `scripts/`.
+
+Reste à faire :
+- installer Renovate sur le dépôt et activer les issues ;
+- Lute 1.7.8 (puis `inlineMath`) si le besoin apparaît ;
+- tester les trois correctifs de `dev` dans un VS Code.
