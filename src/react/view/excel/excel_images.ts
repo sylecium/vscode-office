@@ -1,4 +1,4 @@
-import type * as ExcelJS from '@cweijan/exceljs';
+import type * as ExcelJS from 'devextreme-exceljs-fork';
 
 type AddImageBuffer = Extract<Parameters<ExcelJS.Workbook['addImage']>[0], { buffer: unknown }>['buffer'];
 

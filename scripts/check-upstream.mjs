@@ -34,6 +34,7 @@ const checks = {
     Mermaid: () => npm('mermaid'),
     KaTeX: () => npm('katex'),
     Vineflower: () => release('Vineflower/vineflower'),
+    'Éditeur Word (docx-editor)': () => npm('@docx-editor.dev/react'),
     'xlsx (SheetJS)': async () => ({
         latest: bare((await json('https://git.sheetjs.com/api/v1/repos/sheetjs/sheetjs/tags?limit=1'))[0].name),
         url: 'https://git.sheetjs.com/sheetjs/sheetjs/tags',

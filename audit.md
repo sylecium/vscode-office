@@ -336,3 +336,19 @@ Reste à faire :
 - corriger les défauts de Gemini listés plus haut, et savoir si les modèles par défaut d'OpenAI et d'Ollama doivent suivre ;
 - factoriser l'enregistrement de commandes commun à `extension.ts` et `extension.web.ts` si cela devient gênant ;
 - tester dans un VS Code (y compris dans une autre langue) puis commiter.
+
+### Lot 6, points 1 à 4 (16 décembre 2026), appliqué, non commité
+
+Branche `chore/dependency-updates`, issue de `refactor/architecture`. Vérifications : `typecheck`, eslint, 136 tests et build verts. Paquet : 12 493 837 octets contre 11 950 985 pour la référence construite à froid depuis `HEAD` (+543 Ko).
+
+| Point | Décision | Détail et vérifications |
+|---|---|---|
+| 1. Fernflower vers Vineflower | fait | Jar `vineflower-1.12.0-slim.jar` de Maven Central (SHA-1 vérifié), reconditionné sans compression. Même classe principale et mêmes arguments : [javaDecompilerProvider.ts](src/provider/javaDecompilerProvider.ts) n'a changé que pour reformuler l'erreur sur Java inférieur à 17 (Vineflower 1.11 et plus l'exige, Fernflower tournait en Java 8). Comparé sur un `.class` Java 21 (record, interface scellée, `switch` à motifs, `yield`, motif `instanceof`) : Fernflower laisse `typeSwitch<invokedynamic>`, Vineflower reconstruit le `switch` et les `yield`. Un `.class` Java 8 est décompilé sans régression. Coût : +456 Ko dans le `.vsix` (le moteur est plus gros, 2,8 Mo décompressés contre 1,4 Mo ; un jar compressé tel quel aurait coûté 200 Ko de plus). Non vérifié : Java 17 ou moins sur le `PATH` (seul JDK 25 disponible ici), ouverture d'un `.class` dans un VS Code |
+| 2. `@cweijan/exceljs` | remplacé | `devextreme-exceljs-fork` 6.0.0 (DevExpress, MIT, sources publiques, 5 versions en 2026). Alternatives écartées : `exceljs-community` (un mainteneur, créé en août 2026), `exceljs-hardened` (patchs de sécurité sur 4.4.0, ne suit pas l'amont), `@protobi/exceljs` (dernière version en mai), exceljs 4.4.0 (aucune version depuis 2023). Les 18 tests aller-retour de `test/spreadsheet` passent avec le nouveau paquet, ainsi que typecheck et build ; chunk Excel +122 Ko bruts, +32 Ko dans le `.vsix`. Non vérifié : l'éditeur Excel dans un VS Code (images, validations, protection de feuille, mises en forme conditionnelles) |
+| 3. `@eigenpal/docx-editor-*` | gardé, suivi | Le `deprecated` est un changement de scope : le successeur est `@docx-editor.dev/react` 2.45.1 (mêmes auteurs, Apache-2.0, actif). Il ne convient pas : API réécrite, 14 Mo de moteur, et commentaires et suivi des modifications passent dans `@docx-editor.dev/pro` (licence commerciale), alors que [Word.tsx](src/react/view/word/Word.tsx) s'appuie sur la barre de commentaires. BetterOffice (38 Mo de wasm), SuperDoc (AGPL) et docx4j-editor (GPL) sont écartés. La veille hebdomadaire suit désormais `@docx-editor.dev/react` (ligne « Éditeur Word » de UPSTREAM.md). À rouvrir si la version gratuite couvre les commentaires ou si 1.9.0 casse |
+| 4. `pdf-lib` | remplacé | `@cantoo/pdf-lib` 2.11.1 (fork maintenu, MIT, API conservée). [outline.js](src/service/markdown/outline.js) et `build.ts` adaptés. Nouveau test [outlinePdf.test.mjs](test/markdown/outlinePdf.test.mjs) (signets imbriqués et ancres encodées, absence de table des matières) : même plan que l'ancienne bibliothèque sur le même PDF. Coût : +55 Ko dans le `.vsix`. Non vérifié : un export PDF complet dans un VS Code |
+
+Reste à faire :
+- essayer dans un VS Code l'éditeur Excel, l'export PDF avec signets et l'ouverture d'un `.class` ;
+- tester Vineflower avec Java 17 sur le `PATH` ;
+- tout n'est pas commité.

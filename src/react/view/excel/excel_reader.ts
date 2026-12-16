@@ -1,5 +1,5 @@
-import ExcelJS from '@cweijan/exceljs';
-import type * as ExcelTypes from '@cweijan/exceljs';
+import ExcelJS from 'devextreme-exceljs-fork';
+import type * as ExcelTypes from 'devextreme-exceljs-fork';
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { parseCsv } from './csvParser';

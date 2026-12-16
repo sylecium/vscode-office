@@ -1,4 +1,4 @@
-import type * as ExcelJS from '@cweijan/exceljs';
+import type * as ExcelJS from 'devextreme-exceljs-fork';
 import type { CellStyle } from './x-spreadsheet/index';
 
 const BORDER_FROM_EXCEL: Record<string, string> = {

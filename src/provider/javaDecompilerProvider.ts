@@ -90,12 +90,20 @@ export class JavaDecompilerProvider implements TextDocumentContentProvider {
     private async decompileClass(classPath: string): Promise<string> {
         const tempDir = mkdtempSync(join(tmpdir(), 'office-decompile-'));
         try {
-            await execFileAsync('java', [
-                '-cp', this.decompilerJar,
-                'org.jetbrains.java.decompiler.main.decompiler.ConsoleDecompiler',
-                classPath,
-                tempDir,
-            ], { maxBuffer: 16 * 1024 * 1024 });
+            try {
+                await execFileAsync('java', [
+                    '-cp', this.decompilerJar,
+                    'org.jetbrains.java.decompiler.main.decompiler.ConsoleDecompiler',
+                    classPath,
+                    tempDir,
+                ], { maxBuffer: 16 * 1024 * 1024 });
+            } catch (error) {
+                // Vineflower 1.11+ requires Java 17 or later.
+                if (String((error as { stderr?: string }).stderr).includes('UnsupportedClassVersionError')) {
+                    throw new Error('The Java decompiler requires Java 17 or later on the PATH.');
+                }
+                throw error;
+            }
 
             const javaFile = join(tempDir, `${parse(classPath).name.replace(/\.class$/i, '')}.java`);
             if (!existsSync(javaFile)) {
