@@ -40,3 +40,5 @@ image/README*/**
 
 graphify-out/**
 **/graphify-out/**
+UPSTREAM.md
+renovate.json

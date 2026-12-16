@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 5,
+  "packageRules": [
+    {
+      "description": "Les versions mineures et correctives des outils de développement arrivent en une seule PR.",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dev dependencies"
+    },
+    {
+      "description": "Les overrides masquent des correctifs de sécurité ou des conflits de pairs : une PR et une étiquette à part, à relire avant de fusionner (voir audit.md, section 2.5).",
+      "matchDepTypes": ["overrides"],
+      "groupName": "npm overrides",
+      "addLabels": ["overrides"]
+    },
+    {
+      "description": "Ces paquets sont copiés tels quels dans le paquet de l'extension (vditor/vite.config.ts) : tester les diagrammes et les formules avant de fusionner.",
+      "matchPackageNames": ["mermaid", "katex"],
+      "addLabels": ["copied-asset"]
+    },
+    {
+      "description": "Doit rester compatible avec engines.vscode : on le change à la main en même temps.",
+      "matchPackageNames": ["@types/vscode"],
+      "enabled": false
+    }
+  ]
+}

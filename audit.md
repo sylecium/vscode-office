@@ -278,3 +278,27 @@ Branche `perf/runtime`. Le retrait de `retainContextWhenHidden` est écarté à 
 | Markdown : relecture conditionnelle | faite | `fileChange` compare `mtime` et taille à ceux de la dernière lecture avant de relire le fichier. Non vérifié dans un VS Code (le test d'une modification externe n'a pas été fait) |
 
 Découverte hors lot : le viewer PowerPoint ne s'ouvrait pas du tout dans le paquet de départ (`Could not resolve "chart.js/auto" imported by "pptxviewjs"`, chunk vide, même erreur dans l'ancien `.vsix`). `chart.js` avait été retirée de `package.json` par le commit 02299f7. Rajoutée en dépendance (`^4.6.3`) : le chunk PowerPoint passe de 666 Ko à 1 109 Ko bruts et le `.vsix` de 11 780 066 à 11 930 612 octets (+150 Ko). Les autres actions du lot n'ont pas de gain de taille, leur effet porte sur la RAM, le CPU et le gel de l'hôte, non mesurés. À trancher : garder `chart.js` ou retirer le support des graphiques PowerPoint.
+
+### Lot 4 (16 décembre 2026), appliqué, non commité
+
+Branche `chore/upstream-tracking`, issue de `perf/runtime`.
+
+| Action | État | Détail et vérifications |
+|---|---|---|
+| Renovate | faite | [renovate.json](renovate.json) : passage hebdomadaire, mineures et correctifs de développement groupés, PR et étiquette à part pour les `overrides`, étiquette `copied-asset` pour `mermaid` et `katex`, `@types/vscode` exclu (il doit suivre `engines.vscode`). Configuration validée par `renovate-config-validator`. Renovate gère `bun.lock`. L'application GitHub Renovate reste à installer sur le dépôt |
+| `UPSTREAM.md` | fait | [UPSTREAM.md](UPSTREAM.md) : tableau (embarqué, amont examiné, source, écart) et une section par composant, avec dates, fichiers locaux, omissions volontaires et marche à suivre. Lu par le script de veille |
+| Workflow de veille | fait | [upstream.yml](.github/workflows/upstream.yml) chaque lundi : `scripts/check-upstream.mjs` compare pdf.js, Vditor, Lute, Mermaid, KaTeX, Vineflower, SheetJS et la branche `dev` de cweijan, ouvre ou met à jour une issue `upstream`, la ferme quand le tableau est à jour. Les deux cas ont été simulés (version en retard, tête de `dev` en retard). Non exécuté dans GitHub Actions. Les issues doivent être activées sur le dépôt (désactivées par défaut sur un fork) |
+| `update-pdfjs` | fait | [scripts/update-pdfjs.mjs](scripts/update-pdfjs.mjs) : télécharge la release, remplace les fichiers déjà présents, signale les absents et les nouveaux, laisse `extension.*` et `locale.json`. `--check` vérifie l'identité : 0 écart sur 6.5.438 (a retrouvé les omissions volontaires : wasm QuickJS, replis, 4 images non référencées). Essai de mise à jour vers 6.4.299 puis retour par `git restore` |
+| Diff de Vditor | fait | [scripts/diff-vditor.mjs](scripts/diff-vditor.mjs) : rejoue le delta amont sur `vditor/src` avec `git merge-file`, sans rien écrire. Sur 4.0.0 vers 4.0.1 : 9 fichiers, tous examinés (`inlineMath` bloquée par Lute, blockquotes et callouts non repris, 3 fichiers de méthodes statiques inutilisés). Les décisions sont dans UPSTREAM.md |
+| Mermaid et KaTeX en npm | fait | `mermaid` 11.17.2 et `katex` 0.19.1 en devDependencies, copiés par [vditor/vite.config.ts](vditor/vite.config.ts) dans `dist/js`. Les 24 fichiers de `vditor/src/js/mermaid` et `katex` sont supprimés (3,9 Mo de sources). `resource/markdown/dist/js` est identique octet à octet à celui d'avant, le `.vsix` fait 11 930 726 octets (+114 octets). Coût : une centaine de paquets de plus à l'installation (dépendances de Mermaid) |
+| plantuml-encoder | écartée | la copie de Vditor et le paquet npm 1.4.0 donnent des sorties différentes sur les mêmes textes : pas un remplacement direct, 29 Ko seulement. Consignée dans UPSTREAM.md |
+| Correctifs de la branche `dev` | faits | titre d'image synchronisé par un effet ([Image.tsx](src/react/view/image/Image.tsx)), clic sur une iframe hors de l'éditeur HTML ([htmlInlineEditor.ts](vditor/src/ts/htmlInline/htmlInlineEditor.ts)), `pointer-events` des iframes ([_obsidian.less](vditor/src/assets/less/_obsidian.less)). Node 22 en CI déjà en place. Non vérifiés dans un VS Code |
+| Lute | provenance seule | consignée dans UPSTREAM.md (1.7.3, go1.17.13 ; Vditor 4.0.1 livre la 1.7.6, l'amont est en 1.7.8). Pas de recompilation |
+| `patch-package` | écarté | aucun correctif npm |
+
+Vérifications : `typecheck`, eslint, 95 tests et build de production verts, paquet sans `UPSTREAM.md`, `renovate.json` ni `scripts/`.
+
+Reste à faire :
+- installer Renovate sur le dépôt et activer les issues ;
+- Lute 1.7.8 (puis `inlineMath`) si le besoin apparaît ;
+- tester les trois correctifs de `dev` dans un VS Code.
