@@ -17,14 +17,18 @@ export function extname(path: string) {
     return dot >= 0 ? base.slice(dot) : '';
 }
 
+const isRooted = (path: string | undefined) => !!path && /^[/\\]/.test(path);
+
 export function dirname(path: string) {
     const parts = normalize(path.split(/[/\\]/)).split('/');
     parts.pop();
-    return parts.join('/') || '.';
+    const dir = parts.join('/');
+    return isRooted(path) ? `/${dir}` : dir || '.';
 }
 
 export function join(...segments: string[]) {
-    return normalize(segments.flatMap((segment) => segment.split(/[/\\]/)));
+    const joined = normalize(segments.flatMap((segment) => segment.split(/[/\\]/)));
+    return isRooted(segments.find(Boolean)) ? `/${joined}` : joined || '.';
 }
 
 export function resolve(...segments: string[]) {

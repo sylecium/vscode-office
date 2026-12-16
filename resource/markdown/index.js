@@ -5,6 +5,18 @@ import { bindLinkErrors } from "./linkError.js";
 import { dismissInstantPreview, savePreviewShell } from "./instantPreview.js";
 import { bindGitDiff } from "./gitDiff.js";
 
+const aiKeyRequests = new Map();
+let aiKeyRequestId = 0;
+const requestAIKey = (event, content) => new Promise((resolve) => {
+  const requestId = ++aiKeyRequestId;
+  aiKeyRequests.set(requestId, resolve);
+  handler.emit(event, { ...content, requestId });
+});
+handler.on('aiKeyReply', ({ requestId, key }) => {
+  aiKeyRequests.get(requestId)?.(key);
+  aiKeyRequests.delete(requestId);
+});
+
 handler.on("open", async (md) => {
   const { content, rootPath, workspaceBaseUrl, documentCacheId, pendingFragment, shouldRestoreFocus, config, fileName } = md;
   window.__officeMarkdownFileName = fileName || 'Note';
@@ -113,7 +125,13 @@ handler.on("open", async (md) => {
       },
       onCancelPolish() {
         handler.emit('aiPolishCancel')
-      }
+      },
+      // The API keys stay in the secret storage of the host, which answers each request with aiKeyReply.
+      keyStore: {
+        store: (id, key) => requestAIKey('aiKeyStore', { id, key }),
+        remove: (id) => requestAIKey('aiKeyRemove', { id }),
+        load: (id) => requestAIKey('aiKeyLoad', { id }),
+      },
     },
     preview: {
       math: {

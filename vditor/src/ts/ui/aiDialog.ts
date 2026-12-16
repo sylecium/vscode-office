@@ -13,6 +13,7 @@ import {
 } from "../ai/aiOutputLanguage";
 import { AI_FORMAT_OPTIONS, nameFromUrl, getProviderIcon } from "./settingsPanel";
 import { accessLocalStorage } from "../util/compatibility";
+import { saveAIModelKey } from "../util/aiKeyStore";
 
 const ls = {
     get: (key: string) => accessLocalStorage() ? (localStorage.getItem(key) ?? "") : "",
@@ -689,7 +690,7 @@ export class AIDialog {
         if (!url) return;
         const id = Date.now().toString();
         const models = getAIModels();
-        models.push({ id, name, url, key: keyEl.value.trim(), model: modelEl.value.trim(), format: this.formatValue } as AIModel);
+        models.push(saveAIModelKey({ id, name, url, key: keyEl.value.trim(), model: modelEl.value.trim(), format: this.formatValue } as AIModel));
         setAIModels(models);
         nameEl.value = ""; urlEl.value = ""; keyEl.value = ""; modelEl.value = "";
         // Reset format picker
@@ -735,7 +736,7 @@ export class AIDialog {
             const m = getAIModels().find(m => m.id === this.modelValue);
             if (m) {
                 options.customUrl = m.url;
-                options.customKey = m.key;
+                options.customKeyId = m.id;
                 options.customModel = this.selectedModelName || m.model.split(",")[0].trim();
                 options.customApiFormat = m.format as IAIPolishOptions["customApiFormat"];
             }

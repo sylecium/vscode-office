@@ -1,12 +1,8 @@
-import type { GitCommitData, GitCommitDetailsData, GitCommitStash, GitRepoInfo, LoadRepositoryRequest } from './git';
-
-export interface GitHistoryReadyPayload {
-    readonly repos: ReadonlyArray<string>;
-    readonly initialRepo: string | null;
-    readonly filePath?: string | null;
-    readonly fileName?: string | null;
-    readonly relPath?: string | null;
-}
+import type {
+    GitCommitData, GitCommitDetailsData, GitCommitStash, GitRepoExtras, GitRepoInfo, LoadRepositoryRequest,
+} from './git';
+import type { GitActionPayload, GitActionResult } from './gitActions';
+import type { GitRemoteDetail, RemoteActionPayload, RemoteWebUrl } from './repoConfig';
 
 export interface LoadRepoInfoPayload {
     readonly repo: string;
@@ -38,27 +34,61 @@ export interface CommitDetailsPayload {
     readonly stash?: GitCommitStash | null;
 }
 
-export type { GitActionPayload, GitActionResult } from './gitActions';
-
-export type GitHistoryExtensionEvents =
-    | { type: 'ready' }
-    | { type: 'loadRepository'; content: LoadRepositoryRequest }
-    | { type: 'loadRepoInfo'; content: LoadRepoInfoPayload }
-    | { type: 'loadCommits'; content: LoadCommitsPayload }
-    | { type: 'commitDetails'; content: CommitDetailsPayload }
-    | { type: 'refresh' };
-
 export interface RepositoryLoadedPayload {
     readonly repoInfo: GitRepoInfo;
     readonly commitData: GitCommitData;
     readonly relPath?: string | null;
 }
 
-export type GitHistoryWebviewEvents =
-    | { type: 'init'; content: GitHistoryReadyPayload }
-    | { type: 'repositoryLoaded'; content: RepositoryLoadedPayload }
-    | { type: 'repoInfo'; content: GitRepoInfo }
-    | { type: 'commits'; content: GitCommitData }
-    | { type: 'commitDetails'; content: GitCommitDetailsData }
-    | { type: 'refresh' }
-    | { type: 'error'; content: string };
+interface PullRequest {
+    repo: string;
+    branch: string;
+    remote: string;
+    noFastForward?: boolean;
+    squash?: boolean;
+}
+
+/** Événements envoyés par la webview, traités par l'extension. */
+export interface GitHistoryExtensionEvents {
+    ready: undefined;
+    loadRepository: LoadRepositoryRequest;
+    loadRepoInfo: LoadRepoInfoPayload;
+    loadCommits: LoadCommitsPayload;
+    commitDetails: CommitDetailsPayload;
+    refresh: undefined;
+    fetch: { repo: string };
+    pull: PullRequest;
+    push: { repo: string; branch: string; remote: string; remotes?: string[]; force?: boolean };
+    quickSync: PullRequest & { commitMessage: string };
+    loadRepoConfig: { repo: string };
+    remoteAction: RemoteActionPayload;
+    openRemote: { url: string };
+    queryRemoteWebUrls: { repo: string };
+    gitAction: GitActionPayload;
+    saveFileHistorySplitLayout: { layout: 'vertical' | 'horizontal' };
+    updateConfig: { key: string; value: unknown };
+    openExternal: string;
+    editorLayoutSingle: undefined;
+}
+
+/** Événements envoyés par l'extension, traités par la webview. */
+export interface GitHistoryWebviewEvents {
+    repos: { repos: ReadonlyArray<string> };
+    refresh: { repos: ReadonlyArray<string> };
+    openRepo: { repo: string; repos?: ReadonlyArray<string> };
+    viewColumn: { viewColumn: number };
+    repositoryLoaded: RepositoryLoadedPayload;
+    repoInfo: GitRepoInfo;
+    repoExtras: GitRepoExtras;
+    commits: GitCommitData;
+    commitDetails: GitCommitDetailsData;
+    error: string;
+    fetch: { error: string | null };
+    pull: { error: string | null };
+    push: { error: string | null; cancelled: boolean };
+    quickSync: { error: string | null };
+    repoConfig: { remotes: GitRemoteDetail[] };
+    remoteActionResult: { error: string | null; cancelled: boolean; refresh: boolean };
+    remoteWebUrls: { repo: string; remoteWebUrls: ReadonlyArray<RemoteWebUrl> };
+    gitActionResult: GitActionResult;
+}

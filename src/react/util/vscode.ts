@@ -1,3 +1,5 @@
+import type { EmitArgs, EventMap } from '../../common/messageTypes';
+
 const vscode = window['acquireVsCodeApi']?.();
 export { vscode as vscodeApi };
 const postMessage = (message) => { if (vscode) { vscode.postMessage(message) } }
@@ -31,7 +33,7 @@ export function applyDarkMode(dark: boolean) {
     saveDarkMode(dark);
 }
 
-const events = {}
+const events: Record<string, (content: any) => void> = {}
 function receive({ data }) {
     if (!data)
         return;
@@ -47,13 +49,19 @@ window.addEventListener('keydown', e => {
     }
 }, isMac ? true : undefined)
 
-const getVscodeEvent = () => {
+/** `In` décrit les événements reçus de l'extension, `Out` ceux qu'on lui envoie. Un seul écouteur par événement reçu. */
+export interface WebviewHandler<In extends EventMap = EventMap, Out extends EventMap = EventMap> {
+    on<K extends keyof In & string>(event: K, callback: (content: In[K]) => void): this;
+    emit<K extends keyof Out & string>(event: K, ...content: EmitArgs<Out, K>): void;
+}
+
+const getVscodeEvent = (): WebviewHandler => {
     return {
-        on(event: string, data) {
+        on(event, data) {
             events[event] = data
             return this;
         },
-        emit(event: string, data?: any) {
+        emit(event, data?) {
             postMessage({ type: event, content: data })
         }
     }

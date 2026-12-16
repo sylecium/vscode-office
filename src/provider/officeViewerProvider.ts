@@ -86,7 +86,8 @@ export class OfficeViewerProvider implements vscode.CustomEditorProvider<OfficeD
 
 		let route: string;
 		const isSvg = /\.svg$/i.test(suffix);
-		handleCommonEvent(uri, handler, { skipOpen: isSvg, document });
+		// L'image recharge sa liste de fichiers à la place du rechargement commun.
+		handleCommonEvent(uri, handler, { skipOpen: isSvg, skipReload: isImage(suffix), document });
 		if (isSvg) {
 			route = 'svg';
 			const reloadSvg = handleSvg(handler, uri);

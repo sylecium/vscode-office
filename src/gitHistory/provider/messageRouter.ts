@@ -59,50 +59,22 @@ export class MessageRouter {
 
         this.handler
             .on('ready', () => this.onReady())
-            .on('loadRepository', this.wrapHandler((content) =>
-                this.onLoadRepository(content as LoadRepositoryRequest)))
-            .on('loadRepoInfo', this.wrapHandler((content) =>
-                this.onLoadRepoInfo(content as LoadRepoInfoPayload)))
-            .on('loadCommits', this.wrapHandler((content) =>
-                this.onLoadCommits(content as LoadCommitsPayload)))
-            .on('commitDetails', this.wrapHandler((content) =>
-                this.onCommitDetails(content as CommitDetailsPayload)))
+            .on('loadRepository', this.wrapHandler((content) => this.onLoadRepository(content)))
+            .on('loadRepoInfo', this.wrapHandler((content) => this.onLoadRepoInfo(content)))
+            .on('loadCommits', this.wrapHandler((content) => this.onLoadCommits(content)))
+            .on('commitDetails', this.wrapHandler((content) => this.onCommitDetails(content)))
             .on('refresh', this.wrapHandler(() => this.onRefresh()))
-            .on('fetch', this.wrapHandler((content) =>
-                this.onFetch((content as { repo: string }).repo)))
-            .on('pull', this.wrapHandler((content) =>
-                this.onPull(content as {
-                    repo: string;
-                    branch: string;
-                    remote: string;
-                    noFastForward?: boolean;
-                    squash?: boolean;
-                })))
-            .on('push', this.wrapHandler((content) =>
-                this.onPush(content as { repo: string; branch: string; remote: string; remotes?: string[]; force?: boolean })))
-            .on('quickSync', this.wrapHandler((content) =>
-                this.onQuickSync(content as {
-                    repo: string;
-                    branch: string;
-                    remote: string;
-                    commitMessage: string;
-                    noFastForward?: boolean;
-                    squash?: boolean;
-                })))
-            .on('loadRepoConfig', this.wrapHandler((content) =>
-                this.onLoadRepoConfig((content as { repo: string }).repo)))
-            .on('remoteAction', this.wrapHandler((content) =>
-                this.onRemoteAction(content as RemoteActionPayload)))
-            .on('openRemote', this.wrapHandler((content) =>
-                this.onOpenRemote(content as { url: string })))
-            .on('queryRemoteWebUrls', this.wrapHandler((content) =>
-                this.onQueryRemoteWebUrls((content as { repo: string }).repo)))
-            .on('gitAction', this.wrapHandler((content) =>
-                this.onGitAction(content as GitActionPayload)))
-            .on('saveFileHistorySplitLayout', this.wrapHandler((content) =>
-                this.onSaveFileHistorySplitLayout(content as { layout: FileHistorySplitLayout })))
-            .on('updateConfig', this.wrapHandler((content) =>
-                this.onUpdateConfig(content as { key: string; value: unknown })))
+            .on('fetch', this.wrapHandler((content) => this.onFetch(content.repo)))
+            .on('pull', this.wrapHandler((content) => this.onPull(content)))
+            .on('push', this.wrapHandler((content) => this.onPush(content)))
+            .on('quickSync', this.wrapHandler((content) => this.onQuickSync(content)))
+            .on('loadRepoConfig', this.wrapHandler((content) => this.onLoadRepoConfig(content.repo)))
+            .on('remoteAction', this.wrapHandler((content) => this.onRemoteAction(content)))
+            .on('openRemote', this.wrapHandler((content) => this.onOpenRemote(content)))
+            .on('queryRemoteWebUrls', this.wrapHandler((content) => this.onQueryRemoteWebUrls(content.repo)))
+            .on('gitAction', this.wrapHandler((content) => this.onGitAction(content)))
+            .on('saveFileHistorySplitLayout', this.wrapHandler((content) => this.onSaveFileHistorySplitLayout(content)))
+            .on('updateConfig', this.wrapHandler((content) => this.onUpdateConfig(content)))
             .on('openExternal', this.wrapHandler((content) => openWebLink(content)))
             .on('editorLayoutSingle', this.wrapHandler(() => {
                 this.handler.panel.reveal(

@@ -14,6 +14,7 @@ import {
     getAIModels, setAIModels,
 } from "../util/globalLocalStorageSettings";
 import { showConfirm } from "../util/confirm";
+import { loadAIModelKey, removeAIModelKey, saveAIModelKey } from "../util/aiKeyStore";
 export class AISettings extends MenuItem {
     public element: HTMLElement;
     private vditor: IVditor;
@@ -120,16 +121,19 @@ export class AISettings extends MenuItem {
                 const key = panelElement.querySelector<HTMLInputElement>("[data-ai-add-model-key]")?.value.trim() || "";
                 const model = panelElement.querySelector<HTMLInputElement>("[data-ai-add-model-model]")?.value.trim() || "";
                 const format = panelElement.querySelector<HTMLSelectElement>("[data-ai-add-model-format]")?.value || "auto";
+                // La clé d'un modèle en édition arrive de l'hôte : enregistrer avant effacerait la clé stockée.
+                const loadingKeyId = panelElement.dataset.loadingModelKey;
+                if (loadingKeyId && loadingKeyId === panelElement.dataset.editingModelId) { stop(event); return; }
                 if (url) {
                     const effectiveName = name || nameFromUrl(url);
                     const editingId = panelElement.dataset.editingModelId;
                     const models = getAIModels();
                     if (editingId) {
                         const idx = models.findIndex(m => m.id === editingId);
-                        if (idx !== -1) models[idx] = { id: editingId, name, url, key, model, format };
+                        if (idx !== -1) models[idx] = saveAIModelKey({ id: editingId, name, url, key, model, format });
                         delete panelElement.dataset.editingModelId;
                     } else {
-                        models.push({ id: Date.now().toString(), name, url, key, model, format });
+                        models.push(saveAIModelKey({ id: Date.now().toString(), name, url, key, model, format }));
                     }
                     setAIModels(models);
                     panelElement.querySelector("[data-ai-models]")!.outerHTML = buildAIModelsHTML();
@@ -149,7 +153,15 @@ export class AISettings extends MenuItem {
                 const formatEl = panelElement.querySelector<HTMLSelectElement>("[data-ai-add-model-format]");
                 if (nameEl) nameEl.value = m.name;
                 if (urlEl) urlEl.value = m.url;
-                if (keyEl) keyEl.value = m.key || "";
+                if (keyEl) {
+                    keyEl.value = "";
+                    panelElement.dataset.loadingModelKey = id;
+                    loadAIModelKey(id).then(key => {
+                        if (panelElement.dataset.editingModelId === id) keyEl.value = key;
+                    }).finally(() => {
+                        if (panelElement.dataset.loadingModelKey === id) delete panelElement.dataset.loadingModelKey;
+                    });
+                }
                 if (modelEl) modelEl.value = m.model || "";
                 if (formatEl) formatEl.value = m.format || "auto";
                 toggleAddRow(panelElement, "[data-ai-add-model-row]", "[data-ai-new-model]", true);
@@ -165,6 +177,7 @@ export class AISettings extends MenuItem {
                 showConfirm(`Delete model "${name}"?`).then(ok => {
                     if (!ok) return;
                     setAIModels(getAIModels().filter(m => m.id !== id));
+                    removeAIModelKey(id);
                     panelElement.querySelector("[data-ai-models]")!.outerHTML = buildAIModelsHTML();
                 });
                 return;

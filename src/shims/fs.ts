@@ -8,16 +8,22 @@ function stubFn(method: string) {
 
 export const readFileSync = stubFn('readFileSync');
 export const writeFileSync = stubFn('writeFileSync');
-export const existsSync = () => false;
+export const existsSync = stubFn('existsSync');
 export const mkdirSync = stubFn('mkdirSync');
 export const copyFileSync = stubFn('copyFileSync');
-export const readdirSync = () => [] as string[];
+export const readdirSync = stubFn('readdirSync');
 export const renameSync = stubFn('renameSync');
-export const lstatSync = () => ({ isDirectory: () => false, isFile: () => true });
+export const lstatSync = stubFn('lstatSync');
 export const rm = stubFn('rm');
 export const createReadStream = stubFn('createReadStream');
+const promiseStub = (method: string) => async () => unavailable(`promises.${method}`);
 export const promises = {
-    access: async () => unavailable('promises.access'),
+    access: promiseStub('access'),
+    writeFile: promiseStub('writeFile'),
+    stat: promiseStub('stat'),
+    chmod: promiseStub('chmod'),
+    rename: promiseStub('rename'),
+    rm: promiseStub('rm'),
 };
 
 export default {
@@ -27,6 +33,8 @@ export default {
     mkdirSync,
     copyFileSync,
     readdirSync,
+    lstatSync,
+    renameSync,
     rm,
     createReadStream,
     promises,

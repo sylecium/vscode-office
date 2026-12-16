@@ -81,6 +81,12 @@ export interface GitRepoInfo {
     readonly error: string | null;
 }
 
+export interface GitRepoExtras {
+    readonly authors: ReadonlyArray<string>;
+    readonly hasRemoteUrl: boolean;
+    readonly remoteWebUrls: ReadonlyArray<{ readonly name: string; readonly url: string }>;
+}
+
 export interface GitCommitData {
     readonly commits: ReadonlyArray<GitCommit>;
     readonly head: string | null;

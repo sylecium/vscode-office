@@ -470,6 +470,13 @@ interface IHint {
 }
 
 /** @link https://ld246.com/article/1549638745630#options */
+/** API keys are kept by the host, the webview only holds the id of the model they belong to */
+interface IAIKeyStore {
+    store(id: string, key: string): Promise<unknown>;
+    remove(id: string): Promise<unknown>;
+    load(id: string): Promise<string>;
+}
+
 interface IAIPolishOptions {
     goal?: string;
     prompt?: string;
@@ -480,7 +487,8 @@ interface IAIPolishOptions {
     uiLanguage?: string;
     vscodeModelId?: string;
     customUrl?: string;
-    customKey?: string;
+    /** Id of the custom model: the host reads its API key from its own secret storage */
+    customKeyId?: string;
     customModel?: string;
     /** auto | openai | anthropic | gemini | ollama */
     customApiFormat?: "auto" | "openai" | "anthropic" | "gemini" | "ollama";
@@ -608,6 +616,8 @@ interface IOptions {
         onPolish?(markdown: string, apply: (result: string) => void, options?: IAIPolishOptions): void;
         /** Fired when the user clicks cancel */
         onCancelPolish?(): void;
+        /** Where the API keys of the custom models are kept */
+        keyStore?: IAIKeyStore;
     };
 
     /** Fired after the editing mode changes */

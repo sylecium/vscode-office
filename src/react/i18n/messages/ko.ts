@@ -199,4 +199,15 @@ export default {
         commit: '커밋',
         branch: '브랜치',
     },
+    parquet: {
+        schema: '스키마',
+        rows: '행',
+        columnsLabel: '열',
+        createdBy: '작성자',
+        loading: 'Parquet 로드 중…',
+        totalRows: '{count}행',
+        save: '저장',
+        saveSuccess: 'Parquet 파일이 저장되었습니다',
+        unsaved: '저장되지 않은 변경 사항',
+    },
 };

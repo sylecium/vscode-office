@@ -12,6 +12,7 @@ import type { ExportStyle } from "./markdown/exportTheme";
 import { Global, i18n } from "@/common/global";
 import { isWslEnvironment, wslChromiumCandidates } from "./markdown/chromiumPaths";
 import { switchMarkdownEditor } from "./markdown/switchEditor";
+import { isWebExtensionHost } from "@/common/extensionHost";
 
 export type ExportType = 'pdf' | 'html' | 'docx';
 
@@ -43,6 +44,10 @@ export class MarkdownService {
     public async exportMarkdown(uri: vscode.Uri, option: ExportOption = {}) {
         const { type = 'pdf' } = option;
         try {
+            // Le rendu passe par Chromium et le système de fichiers de l'hôte, absents d'un hôte web.
+            if (isWebExtensionHost()) {
+                throw new Error('Markdown export is not available in the web extension host.');
+            }
             if (type != 'html') { // html export is fast, no need to wait
                 vscode.window.showInformationMessage(i18n('ext.markdown.exportStart', type))
             }

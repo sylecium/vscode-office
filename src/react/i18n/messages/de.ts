@@ -199,4 +199,15 @@ export default {
         commit: 'Commit',
         branch: 'Branch',
     },
+    parquet: {
+        schema: 'Schema',
+        rows: 'Zeilen',
+        columnsLabel: 'Spalten',
+        createdBy: 'Erstellt von',
+        loading: 'Parquet wird geladen…',
+        totalRows: '{count} Zeilen',
+        save: 'Speichern',
+        saveSuccess: 'Parquet-Datei gespeichert',
+        unsaved: 'Nicht gespeicherte Änderungen',
+    },
 };

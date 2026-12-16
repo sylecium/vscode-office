@@ -9,8 +9,7 @@ import { Holder } from '../service/markdown/holder';
 import { MarkdownService } from '../service/markdownService';
 import { Global, i18n } from '@/common/global';
 import { openWikiLink } from '@/service/markdown/wikilink';
-import { streamCustomAI } from '@/service/ai/customAIClient';
-import { buildAIOutputLanguageInstruction } from '@/service/ai/aiOutputLanguage';
+import { AIPolishService, type AIPolishOptions } from '@/service/ai/aiPolishService';
 import {
     broadcastToMarkdownWebviews,
     consumePendingBlockScroll,
@@ -25,6 +24,7 @@ import { ExternalWebviewSyncScheduler } from '@/service/markdown/externalWebview
 import { openLinkedFile } from '@/service/markdown/linkedFile';
 import { escapePreviewAttribute, renderInstantPreview } from '@/service/markdown/instantPreview';
 import { openWebLink } from '@/common/openWebLink';
+import { isWebExtensionHost, isWebUI } from '@/common/extensionHost';
 import { registerGitDiff } from '@/service/markdown/gitDiff';
 import { registerMarkdownFlush, switchMarkdownEditor, unregisterMarkdownFlush } from '@/service/markdown/switchEditor';
 
@@ -48,10 +48,6 @@ function getRuntimePlatform(): string {
     return 'web';
 }
 
-export interface MarkdownEditorProviderOptions {
-    isWeb?: boolean;
-}
-
 const MARKDOWN_SYNC_CONFIG_KEYS = [
     'preventMacOptionKey',
     'markdownMouseWheelZoom',
@@ -72,12 +68,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
     private static legacyGlobalStatePurged = false;
 
     private countStatus: vscode.StatusBarItem;
-    private aiAbortController: AbortController | null = null;
-    private aiCancellationSource: vscode.CancellationTokenSource | null = null;
+    private readonly aiPolish: AIPolishService;
 
     constructor(
-        private context: vscode.ExtensionContext, private options: MarkdownEditorProviderOptions = {}
+        private context: vscode.ExtensionContext
     ) {
+        this.aiPolish = new AIPolishService(context.secrets);
         this.countStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
         this.purgeLegacyGlobalState();
         MarkdownEditorProvider.registerConfigSync(this.context);
@@ -122,7 +118,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
     }
 
     private getFolders(): vscode.Uri[] {
-        if (vscode.env.uiKind === vscode.UIKind.Web) {
+        if (isWebUI()) {
             return [];
         }
         const data = [];
@@ -158,7 +154,6 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const handler = Handler.bind(webviewPanel, uri);
         registerGitDiff(document, handler);
         void this.handleMarkdown(document, handler, folderPath);
-        handler.on('developerTool', () => vscode.commands.executeCommand('workbench.action.toggleDevTools'))
     }
 
     private async handleMarkdown(document: vscode.TextDocument, handler: Handler, folderPath: vscode.Uri) {
@@ -382,7 +377,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             await flushDocumentSync();
             vscode.commands.executeCommand('vscode.openWith', uri, "default", vscode.ViewColumn.Beside);
         }).on("showInFolder", () => {
-            if (vscode.env.uiKind !== vscode.UIKind.Web) {
+            if (!isWebUI()) {
                 vscode.commands.executeCommand('revealFileInOS', uri);
             }
         }).on("save", (newContent) => {
@@ -404,28 +399,21 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         }).on('openExternal', (url: string) => {
             openWebLink(url);
         }).on('queryAIAvailable', () => {
-            void this.notifyAIAvailable(handler);
+            handler.emit('aiAvailable', this.aiPolish.isAvailable());
         }).on('queryVSCodeModels', async () => {
-            const lm = (vscode as any).lm;
-            if (typeof lm?.selectChatModels !== 'function') {
-                handler.emit('vscodeModels', []);
-                return;
-            }
-            try {
-                const models: any[] = await lm.selectChatModels();
-                handler.emit('vscodeModels', (models ?? []).map((m: any) => ({
-                    id: m.id,
-                    name: m.name,
-                    family: m.family,
-                    vendor: m.vendor,
-                })));
-            } catch {
-                handler.emit('vscodeModels', []);
-            }
-        }).on('aiPolish', async (payload: { markdown: string; options?: any }) => {
-            await this.handleAIPolish(handler, payload.markdown, payload.options);
+            handler.emit('vscodeModels', await this.aiPolish.listVSCodeModels());
+        }).on('aiPolish', async (payload: { markdown: string; options?: AIPolishOptions }) => {
+            await this.aiPolish.polish(handler, payload.markdown, payload.options);
         }).on('aiPolishCancel', () => {
-            this.cancelAIPolish();
+            this.aiPolish.cancel();
+        }).on('aiKeyStore', async ({ requestId, id, key }: { requestId: number; id: string; key: string }) => {
+            await this.aiPolish.storeKey(id, key);
+            handler.emit('aiKeyReply', { requestId, key: '' });
+        }).on('aiKeyRemove', async ({ requestId, id }: { requestId: number; id: string }) => {
+            await this.aiPolish.removeKey(id);
+            handler.emit('aiKeyReply', { requestId, key: '' });
+        }).on('aiKeyLoad', async ({ requestId, id }: { requestId: number; id: string }) => {
+            handler.emit('aiKeyReply', { requestId, key: await this.aiPolish.loadKey(id) });
         }).on('syncViewerSettings', async (settings) => {
             if (await ViewerSettingsService.exists()) {
                 await ViewerSettingsService.writeFromVditor(settings);
@@ -447,114 +435,6 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             .replace('<!--instant-preview-->', () => renderInstantPreview(content));
     }
 
-    private cancelAIPolish() {
-        this.aiCancellationSource?.cancel();
-        this.aiAbortController?.abort();
-    }
-
-    private async notifyAIAvailable(handler: Handler) {
-        const lm = (vscode as any).lm;
-        const available = typeof lm?.selectChatModels === 'function';
-        handler.emit('aiAvailable', available);
-    }
-
-    private buildPolishPrompt(markdown: string, options?: any): string {
-        const parts: string[] = [];
-        parts.push('You are a writing assistant.');
-        if (options?.prompt) {
-            parts.push(options.prompt);
-        } else {
-            parts.push('Polish the following Markdown text: improve clarity, fix grammar, and enhance readability.');
-        }
-        if (options?.goal) {
-            parts.push(`Focus on: ${options.goal}`);
-        }
-        parts.push(buildAIOutputLanguageInstruction(options?.outputLanguage, options?.uiLanguage));
-        parts.push('Return ONLY the polished Markdown with no extra commentary.\n\n' + markdown);
-        return parts.join('\n');
-    }
-
-    private async handleAIPolish(handler: Handler, markdown: string, options?: any) {
-        const engine = options?.engine ?? 'vscode';
-
-        this.cancelAIPolish();
-        this.aiCancellationSource = new vscode.CancellationTokenSource();
-        this.aiAbortController = new AbortController();
-
-        if (engine === 'custom') {
-            await this.handleCustomAIPolish(handler, markdown, options);
-            return;
-        }
-
-        const lm = (vscode as any).lm;
-        if (typeof lm?.selectChatModels !== 'function') {
-            vscode.window.showWarningMessage(i18n('ext.markdown.aiRequiresVscode'));
-            handler.emit('aiPolishResult', markdown);
-            return;
-        }
-        try {
-            let model: any;
-            if (options?.vscodeModelId) {
-                const all: any[] = await lm.selectChatModels();
-                model = all?.find((m: any) => m.id === options.vscodeModelId);
-            }
-            if (!model) {
-                let models: any[] = await lm.selectChatModels({ family: 'gpt-4o' });
-                if (!models || models.length === 0) {
-                    models = await lm.selectChatModels();
-                }
-                if (!models || models.length === 0) {
-                    vscode.window.showWarningMessage(i18n('ext.markdown.noAiModel'));
-                    handler.emit('aiPolishEnd');
-                    return;
-                }
-                model = models[0];
-            }
-            const LanguageModelChatMessage = (vscode as any).LanguageModelChatMessage;
-            const messages = [LanguageModelChatMessage.User(this.buildPolishPrompt(markdown, options))];
-            const token = this.aiCancellationSource.token;
-            const response = await model.sendRequest(messages, {}, token);
-            for await (const chunk of response.text) {
-                if (token.isCancellationRequested) break;
-                handler.emit('aiPolishChunk', chunk);
-            }
-            if (!token.isCancellationRequested) {
-                handler.emit('aiPolishEnd');
-            }
-        } catch (err: any) {
-            if (this.aiCancellationSource?.token.isCancellationRequested) return;
-            vscode.window.showErrorMessage(i18n('ext.markdown.aiPolishFailed', String(err?.message ?? err)));
-            handler.emit('aiPolishEnd');
-        }
-    }
-
-    private async handleCustomAIPolish(handler: Handler, markdown: string, options: any) {
-        const url = options?.customUrl?.trim();
-        if (!url) {
-            vscode.window.showWarningMessage(i18n('ext.markdown.customAiUrlRequired'));
-            handler.emit('aiPolishResult', markdown);
-            return;
-        }
-        try {
-            await streamCustomAI({
-                url,
-                apiKey: options?.customKey?.trim(),
-                model: options?.customModel?.trim(),
-                format: options?.customApiFormat,
-                prompt: this.buildPolishPrompt(markdown, options),
-                signal: this.aiAbortController?.signal,
-                onChunk: (chunk: string) => {
-                    handler.emit('aiPolishChunk', chunk);
-                },
-            });
-            handler.emit('aiPolishEnd');
-        } catch (err: any) {
-            if (err?.name === 'AbortError') return;
-            vscode.window.showErrorMessage(i18n('ext.markdown.customAiPolishFailed', String(err?.message ?? err)));
-            handler.emit('aiPolishEnd');
-        }
-    }
-
     private getMarkdownWebviewConfig(configuration: vscode.WorkspaceConfiguration) {
         const markdownConfiguration = vscode.workspace.getConfiguration("markdown");
         return {
@@ -571,7 +451,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
                 },
             },
             language: vscode.env.language,
-            isWeb: this.options.isWeb,
+            isWeb: isWebExtensionHost(),
             isDev: this.context.extensionMode === vscode.ExtensionMode.Development,
         };
     }
