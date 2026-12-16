@@ -1,5 +1,39 @@
 # Change log
 
+# 4.4.2 2026-12-16
+
+Features:
+
+- The PDF viewer is now pdf.js 6.5 (annotations are saved as before).
+- The Java decompiler is now Vineflower 1.12.0: records, pattern `switch` and `yield` are decompiled to readable source. It needs Java 17 or later on the `PATH`.
+- Command, view and setting titles are localized in every supported language, and the missing interface texts were added.
+
+Fixes:
+
+- The PowerPoint viewer opens again (the `chart.js` dependency was missing).
+- The AI polish API key is kept in VS Code secret storage instead of the webview local storage, and no longer written to `~/.vscode-office-viewer.json`. Existing keys are migrated. Gemini streaming and the default models are fixed, and the dialog no longer waits forever when no AI is available.
+- Markdown: upstream Vditor fixes, Mermaid 11.17.2, image titles stay in sync and clicks on iframes in the inline HTML editor work.
+- Opening an image no longer registers the reload handler twice, and closing an archive viewer releases its state.
+- Exporting Markdown in the web extension host reports that it is not available instead of silently failing.
+
+Performance:
+
+- 7z and rar archives are read in a worker thread, so a large archive no longer freezes the extension host.
+- A CSV larger than 20 MB offers the text editor instead of loading it into the spreadsheet.
+- Saving Word, Excel, Parquet and XMind files sends bytes instead of number arrays, PowerPoint thumbnails render when they scroll into view, and Markdown files are only re-read when their size or time changed.
+- Icon maps are only sent to the archive and Git History views.
+
+Package:
+
+- About 900 KB smaller: `highlight.js` common languages, smaller AI provider icons and logo, `jszip` and KaTeX deduplicated, `iconv-lite` replaced by `TextDecoder`. The Vineflower decompiler adds 450 KB back.
+- Replaced dependencies that were abandoned or had no public sources: `html-to-docx` 2.0.0, `devextreme-exceljs-fork` and `@cantoo/pdf-lib`.
+- The disabled Sponsor banner is removed.
+
+Maintenance:
+
+- The project uses bun, and the CI runs the type check and an import cycle check.
+- `UPSTREAM.md` records where each copied component comes from, and a weekly workflow reports new upstream versions.
+
 # 4.4.1 2026-12-14
 
 Fixes:
