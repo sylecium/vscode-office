@@ -8,10 +8,11 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
-const headers = { 'User-Agent': 'check-upstream', ...(token && { Authorization: `Bearer ${token}` }) }
 
+// Le jeton ne part que vers l'API GitHub, jamais vers les autres hôtes.
 const json = async (url) => {
-    const res = await fetch(url, { headers })
+    const auth = token && url.startsWith('https://api.github.com/') ? { Authorization: `Bearer ${token}` } : {}
+    const res = await fetch(url, { headers: { 'User-Agent': 'check-upstream', ...auth } })
     if (!res.ok) throw new Error(`${url} : ${res.status}`)
     return res.json()
 }
