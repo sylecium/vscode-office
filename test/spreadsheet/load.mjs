@@ -13,7 +13,7 @@ export const vscodeApi = undefined;
 `;
 
 const entry = `
-export { default as ExcelJS } from '@cweijan/exceljs';
+export { default as ExcelJS } from 'devextreme-exceljs-fork';
 export * as XLSX from 'xlsx';
 export { loadSheets } from './excel_reader';
 export { export_xlsx } from './excel_writer';

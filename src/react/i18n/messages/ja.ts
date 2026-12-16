@@ -199,4 +199,15 @@ export default {
         commit: 'コミット',
         branch: 'ブランチ',
     },
+    parquet: {
+        schema: 'スキーマ',
+        rows: '行数',
+        columnsLabel: '列数',
+        createdBy: '作成者',
+        loading: 'Parquet を読み込み中…',
+        totalRows: '{count} 行',
+        save: '保存',
+        saveSuccess: 'Parquet ファイルを保存しました',
+        unsaved: '未保存の変更',
+    },
 };

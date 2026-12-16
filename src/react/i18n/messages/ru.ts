@@ -199,4 +199,15 @@ export default {
         commit: 'коммит',
         branch: 'ветка',
     },
+    parquet: {
+        schema: 'Схема',
+        rows: 'Строки',
+        columnsLabel: 'Столбцы',
+        createdBy: 'Создано',
+        loading: 'Загрузка Parquet…',
+        totalRows: 'Строк: {count}',
+        save: 'Сохранить',
+        saveSuccess: 'Файл Parquet сохранён',
+        unsaved: 'Несохранённые изменения',
+    },
 };

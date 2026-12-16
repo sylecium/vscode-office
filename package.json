@@ -1,8 +1,8 @@
 {
 	"name": "vscode-office",
 	"displayName": "Office Viewer",
-	"description": "View word, excel, powerpoint files and using WYSIWYG editor for markdown.",
-	"version": "4.4.1",
+	"description": "%manifest.description%",
+	"version": "4.4.2",
 	"publisher": "cweijan",
 	"icon": "image/logo.png",
 	"engines": {
@@ -217,50 +217,50 @@
 		"commands": [
 			{
 				"command": "vscode-office.save-response-body",
-				"title": "Save Response",
+				"title": "%manifest.command.vscode-office.save-response-body%",
 				"icon": "$(save)",
 				"enablement": "!office.extensionHost.web"
 			},
 			{
 				"command": "vscode-office.copy-response-body",
-				"title": "Copy Response",
+				"title": "%manifest.command.vscode-office.copy-response-body%",
 				"icon": "$(copy)",
 				"enablement": "!office.extensionHost.web"
 			},
 			{
 				"command": "office.markdown.switch",
-				"title": "Switch markdown editor",
+				"title": "%manifest.command.office.markdown.switch%",
 				"icon": "$(edit)"
 			},
 			{
 				"command": "office.csv.switch",
-				"title": "Switch CSV editor",
+				"title": "%manifest.command.office.csv.switch%",
 				"icon": "$(edit)"
 			},
 			{
 				"command": "office.markdown.paste",
-				"title": "Enhance paste in markdown",
+				"title": "%manifest.command.office.markdown.paste%",
 				"enablement": "!office.extensionHost.web"
 			},
 			{
 				"command": "office.html.preview",
-				"title": "Preview HTML"
+				"title": "%manifest.command.office.html.preview%"
 			},
 			{
 				"command": "office.gitHistory.view",
-				"title": "View Git History",
+				"title": "%manifest.command.office.gitHistory.view%",
 				"icon": "$(history)",
 				"enablement": "!office.extensionHost.web"
 			},
 			{
 				"command": "office.gitHistory.viewFileHistory",
-				"title": "Git: View File History",
+				"title": "%manifest.command.office.gitHistory.viewFileHistory%",
 				"icon": "$(git-commit)",
 				"enablement": "!office.extensionHost.web"
 			},
 			{
 				"command": "office.gitHistory.quickSync",
-				"title": "Git: Quick Sync",
+				"title": "%manifest.command.office.gitHistory.quickSync%",
 				"icon": "$(sync)",
 				"enablement": "!office.extensionHost.web"
 			}
@@ -376,7 +376,7 @@
 		"customEditors": [
 			{
 				"viewType": "cweijan.officeViewer",
-				"displayName": "Office Viewer",
+				"displayName": "%manifest.editor.officeViewer%",
 				"selector": [
 					{
 						"filenamePattern": "*.xls"
@@ -466,7 +466,7 @@
 			},
 			{
 				"viewType": "cweijan.archiveViewer",
-				"displayName": "Archive Viewer",
+				"displayName": "%manifest.editor.archiveViewer%",
 				"selector": [
 					{
 						"filenamePattern": "*.jar"
@@ -502,7 +502,7 @@
 			},
 			{
 				"viewType": "cweijan.imageViewer",
-				"displayName": "Image Preview (Office Viewer)",
+				"displayName": "%manifest.editor.imageViewer%",
 				"priority": "option",
 				"selector": [
 					{
@@ -545,7 +545,7 @@
 			},
 			{
 				"viewType": "cweijan.markdownViewer",
-				"displayName": "Markdown Editor",
+				"displayName": "%manifest.editor.markdownViewer%",
 				"selector": [
 					{
 						"filenamePattern": "file:/**/*.md"
@@ -569,7 +569,7 @@
 			},
 			{
 				"viewType": "cweijan.htmlViewer",
-				"displayName": "Html Viewer",
+				"displayName": "%manifest.editor.htmlViewer%",
 				"priority": "option",
 				"selector": [
 					{
@@ -585,7 +585,7 @@
 			},
 			{
 				"viewType": "cweijan.parquetViewer",
-				"displayName": "Parquet Viewer",
+				"displayName": "%manifest.editor.parquetViewer%",
 				"priority": "option",
 				"selector": [
 					{
@@ -595,7 +595,7 @@
 			},
 			{
 				"viewType": "cweijan.classViewer",
-				"displayName": "Java Decompiler",
+				"displayName": "%manifest.editor.classViewer%",
 				"selector": [
 					{
 						"filenamePattern": "file:/**/*.class"
@@ -605,29 +605,29 @@
 		],
 		"configuration": [
 			{
-				"title": "Git History",
+				"title": "%manifest.config.gitHistory%",
 				"order": 98,
 				"properties": {
 					"vscode-office.gitHistory.quickSyncButton": {
 						"type": "boolean",
 						"default": false,
-						"description": "Show Quick Sync button in Source Control (Git) title toolbar."
+						"description": "%manifest.prop.gitHistory.quickSyncButton%"
 					}
 				}
 			},
 			{
-				"title": "Markdown",
+				"title": "%manifest.config.markdown%",
 				"order": 1,
 				"properties": {
 					"vscode-office.preventMacOptionKey": {
 						"type": "boolean",
 						"default": true,
-						"description": "Prevent MacOS option key in the markdown editor."
+						"description": "%manifest.prop.preventMacOptionKey%"
 					},
 					"vscode-office.markdownMouseWheelZoom": {
 						"type": "boolean",
 						"default": true,
-						"description": "Zoom the markdown editor font size with Ctrl/Cmd + mouse wheel."
+						"description": "%manifest.prop.markdownMouseWheelZoom%"
 					},
 					"vscode-office.editorTheme": {
 						"type": "string",
@@ -644,7 +644,7 @@
 							"Dracula"
 						],
 						"default": "Auto",
-						"markdownDescription": "The theme for the Markdown editor."
+						"markdownDescription": "%manifest.prop.editorTheme%"
 					},
 					"vscode-office.codeMirrorTheme": {
 						"type": "string",
@@ -662,7 +662,7 @@
 							"Material Dark"
 						],
 						"default": "Auto",
-						"markdownDescription": "CodeMirror syntax theme for code blocks in the Markdown editor."
+						"markdownDescription": "%manifest.prop.codeMirrorTheme%"
 					},
 					"vscode-office.mermaidTheme": {
 						"type": "string",
@@ -678,7 +678,7 @@
 							"Nord"
 						],
 						"default": "Auto",
-						"markdownDescription": "Mermaid diagram theme in the Markdown editor. Auto follows the editor theme."
+						"markdownDescription": "%manifest.prop.mermaidTheme%"
 					},
 					"vscode-office.editMode": {
 						"type": "string",
@@ -687,7 +687,7 @@
 							"ir"
 						],
 						"default": "wysiwyg",
-						"markdownDescription": "Default edit mode for the Markdown editor."
+						"markdownDescription": "%manifest.prop.editMode%"
 					},
 					"vscode-office.markdownShortcuts": {
 						"type": "object",
@@ -825,44 +825,44 @@
 								"description": "Redo"
 							}
 						},
-						"markdownDescription": "Custom keyboard shortcuts of the Markdown editor: command -> combo, e.g. `{\"bold\": \"ctrl+shift+b\", \"moveBlockDown\": \"ctrl+alt+j\"}`. Modifiers: `ctrl`, `alt`, `shift`, `meta`, `mod` (Cmd on macOS, Ctrl elsewhere). Keys: letters, digits, `up`/`down`/`left`/`right`, `enter`, `tab`, `space`, `f1`-`f12`. A remapped command loses its default shortcut; an empty string disables it. Applied live."
+						"markdownDescription": "%manifest.prop.markdownShortcuts%"
 					},
 					"vscode-office.restoreViewState": {
 						"type": "boolean",
 						"default": true,
-						"markdownDescription": "Restore caret focus when opening a Markdown file. Scroll position is always restored."
+						"markdownDescription": "%manifest.prop.restoreViewState%"
 					},
 					"vscode-office.workspacePathAsImageBasePath": {
 						"type": "boolean",
 						"default": false,
-						"description": "Using workspace path as markdown image base path."
+						"description": "%manifest.prop.workspacePathAsImageBasePath%"
 					},
 					"vscode-office.pasteImageToWorkspacePath": {
 						"type": "boolean",
 						"default": false,
-						"description": "Paste markdown images into the workspace path and insert image links with a leading slash."
+						"description": "%manifest.prop.pasteImageToWorkspacePath%"
 					},
 					"vscode-office.pasterImgPath": {
 						"type": "string",
 						"default": "image/${fileName}/${now}.${ext}",
-						"description": "Markdown paste image path, variables: workspaceDir, fileName, now, date (YYYYMMDD), uuid, ext (file extension)."
+						"description": "%manifest.prop.pasterImgPath%"
 					}
 				}
 			},
 			{
-				"title": "Markdown PDF",
+				"title": "%manifest.config.markdownPdf%",
 				"order": 2,
 				"properties": {
 					"vscode-office.chromiumPath": {
 						"type": "string",
 						"scope": "machine",
-						"description": "Chromium, Chrome or Edge executable used to export Markdown to PDF. Under WSL the Windows browser is detected automatically; set this if it is not."
+						"description": "%manifest.prop.chromiumPath%"
 					},
 					"vscode-office.pdfFormat": {
 						"type": "string",
 						"enum": ["A3", "A4", "A5", "Letter", "Legal"],
 						"default": "A4",
-						"description": "Page size of a Markdown PDF export."
+						"description": "%manifest.prop.pdfFormat%"
 					},
 					"vscode-office.puppeteerArgs": {
 						"type": "array",
@@ -871,24 +871,24 @@
 							"type": "string"
 						},
 						"default": [],
-						"description": "Additional arguments to pass to Puppeteer/Chromium when exporting PDF. Example: [\"--no-sandbox\", \"--disable-setuid-sandbox\"] for Linux servers running as root."
+						"description": "%manifest.prop.puppeteerArgs%"
 					},
 					"vscode-office.pdfMarginTop": {
 						"type": "integer",
 						"default": 25,
-						"description": "Printed pdf default top margin."
+						"description": "%manifest.prop.pdfMarginTop%"
 					}
 				}
 			},
 			{
-				"title": "HTTP Client",
+				"title": "%manifest.config.httpClient%",
 				"order": 3,
 				"properties": {
 					"vscode-office.followredirect": {
 						"type": "boolean",
 						"default": true,
 						"scope": "resource",
-						"description": "Follow HTTP 3xx responses as redirects."
+						"description": "%manifest.prop.followredirect%"
 					},
 					"vscode-office.environmentVariables": {
 						"type": "object",
@@ -896,7 +896,7 @@
 							"$shared": {}
 						},
 						"scope": "resource",
-						"markdownDescription": "Sets the environments and custom variables belongs to it."
+						"markdownDescription": "%manifest.prop.environmentVariables%"
 					},
 					"vscode-office.previewOption": {
 						"type": "string",
@@ -908,7 +908,7 @@
 						],
 						"default": "body",
 						"scope": "resource",
-						"description": "Response preview output option"
+						"description": "%manifest.prop.previewOption%"
 					},
 					"vscode-office.previewColumn": {
 						"type": "string",
@@ -918,7 +918,7 @@
 						],
 						"default": "beside",
 						"scope": "resource",
-						"description": "Response preview column option"
+						"description": "%manifest.prop.previewColumn%"
 					},
 					"vscode-office.formParamEncodingStrategy": {
 						"type": "string",
@@ -929,19 +929,19 @@
 						],
 						"default": "automatic",
 						"scope": "resource",
-						"description": "Form param encoding strategy for x-www-form-urlencoded body"
+						"description": "%manifest.prop.formParamEncodingStrategy%"
 					},
 					"vscode-office.addRequestBodyLineIndentationAroundBrackets": {
 						"type": "boolean",
 						"default": true,
 						"scope": "resource",
-						"description": "Add line indentation around brackets in request body"
+						"description": "%manifest.prop.addRequestBodyLineIndentationAroundBrackets%"
 					},
 					"vscode-office.decodeEscapedUnicodeCharacters": {
 						"type": "boolean",
 						"default": false,
 						"scope": "resource",
-						"description": "Decode escaped unicode characters in response body."
+						"description": "%manifest.prop.decodeEscapedUnicodeCharacters%"
 					},
 					"vscode-office.logLevel": {
 						"type": "string",
@@ -953,13 +953,13 @@
 						],
 						"default": "error",
 						"scope": "resource",
-						"description": "The verbosity of logging in the REST output panel"
+						"description": "%manifest.prop.logLevel%"
 					},
 					"vscode-office.enableCustomVariableReferencesCodeLens": {
 						"type": "boolean",
 						"default": true,
 						"scope": "resource",
-						"description": "Enable custom variable references CodeLens in request file"
+						"description": "%manifest.prop.enableCustomVariableReferencesCodeLens%"
 					}
 				}
 			}
@@ -1017,7 +1017,9 @@
 		}
 	},
 	"dependencies": {
+		"7z-wasm": "^1.2.0",
 		"@ant-design/icons": "^6.3.4",
+		"@cantoo/pdf-lib": "^2.11.1",
 		"@codemirror/autocomplete": "^6.20.4",
 		"@codemirror/commands": "^6.11.2",
 		"@codemirror/lang-html": "^6.4.12",
@@ -1025,13 +1027,11 @@
 		"@codemirror/language-data": "^6.5.2",
 		"@codemirror/state": "^6.7.6",
 		"@codemirror/view": "^6.44.3",
-		"@cweijan/exceljs": "^5.0.3",
 		"@eigenpal/docx-editor-react": "^1.9.0",
 		"@lezer/highlight": "^1.2.5",
 		"@mind-elixir/import-xmind": "^1.0.8",
 		"@vscode/codicons": "^0.0.45",
 		"@zip.js/zip.js": "^2.27.0",
-		"7z-wasm": "^1.2.0",
 		"ag-psd": "^34.2.6",
 		"antd": "^6.7.4",
 		"buffer": "^6.0.3",
@@ -1039,6 +1039,7 @@
 		"chrome-finder": "^1.0.7",
 		"codemirror-lang-latex": "^0.6.2",
 		"codemirror-lang-mermaid": "^0.5.0",
+		"devextreme-exceljs-fork": "^6.0.0",
 		"diff-match-patch": "1.0.5",
 		"epubjs": "^0.3.93",
 		"file-type": "^22.3.0",
@@ -1061,7 +1062,6 @@
 		"node-html-parser": "^9.0.22",
 		"node-unrar-js": "^2.0.2",
 		"opentype.js": "^2.0.2",
-		"pdf-lib": "^1.17.1",
 		"pptxviewjs": "^1.2.0",
 		"prosemirror-commands": "^1.7.2",
 		"prosemirror-dropcursor": "^1.8.4",

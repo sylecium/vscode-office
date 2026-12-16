@@ -26,7 +26,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	const viewOption = { webviewOptions: { retainContextWhenHidden: true } };
 	const markdownService = new MarkdownService(context);
-	const markdownEditorProvider = new MarkdownEditorProvider(context, { isWeb: true });
+	const markdownEditorProvider = new MarkdownEditorProvider(context);
 	const viewerInstance = new OfficeViewerProvider(context);
 	const webUnsupportedViewer = new WebUnsupportedViewerProvider(context);
 

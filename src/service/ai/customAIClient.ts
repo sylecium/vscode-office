@@ -12,8 +12,8 @@ export interface CustomAIRequestOptions {
 
 const DEFAULT_MODELS: Record<Exclude<CustomAIApiFormat, "auto">, string> = {
     openai: "gpt-4o",
-    anthropic: "claude-3-5-sonnet-20241022",
-    gemini: "gemini-1.5-flash",
+    anthropic: "claude-sonnet-5-5",
+    gemini: "gemini-2.5-flash",
     ollama: "llama3.2",
 };
 
@@ -99,7 +99,7 @@ const resolveGeminiUrl = (rawUrl: string, model: string) => {
     if (url.includes("/models/")) {
         return `${url}:generateContent`;
     }
-    const base = url.includes("googleapis.com") ? url : `${url}/v1beta`;
+    const base = /\/v\d+(alpha|beta)?\d*$/.test(url) ? url : `${url}/v1beta`;
     return `${base}/models/${model}:generateContent`;
 };
 
@@ -380,9 +380,12 @@ const buildStreamBody = (
     }
 };
 
-/** Switch a Gemini URL from generateContent to streamGenerateContent */
-const toGeminiStreamUrl = (url: string): string =>
-    url.replace(/:generateContent(\?|$)/, ":streamGenerateContent$1");
+/** Switch a Gemini URL from generateContent to streamGenerateContent, as SSE (without alt=sse it streams a JSON array) */
+const toGeminiStreamUrl = (url: string): string => {
+    const streamUrl = url.replace(/:generateContent(\?|$)/, ":streamGenerateContent$1");
+    if (/[?&]alt=/.test(streamUrl)) return streamUrl;
+    return `${streamUrl}${streamUrl.includes("?") ? "&" : "?"}alt=sse`;
+};
 
 const STREAM_IDLE_TIMEOUT_MS = 120_000;
 const MAX_STREAM_LINE_LENGTH = 10 * 1024 * 1024;

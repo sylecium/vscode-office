@@ -1,98 +1,21 @@
-export interface GitCommitTag {
-    name: string;
-    annotated: boolean;
-}
+import type * as Shared from '../../../gitHistory/types/git';
 
-export interface GitCommitRemote {
-    name: string;
-    remote: string | null;
-}
+/** Le côté extension déclare ses modèles en lecture seule, la vue les range dans des états React modifiables. */
+export type Writable<T> = T extends ReadonlyArray<infer U>
+    ? Writable<U>[]
+    : T extends object ? { -readonly [K in keyof T]: Writable<T[K]> } : T;
 
-export interface GitCommitStash {
-    selector: string;
-    baseHash: string;
-    untrackedFilesHash: string | null;
-}
-
-export interface GitCommit {
-    hash: string;
-    parents: string[];
-    author: string;
-    email: string;
-    date: number;
-    message: string;
-    heads: string[];
-    tags: GitCommitTag[];
-    remotes: GitCommitRemote[];
-    stash: GitCommitStash | null;
-    /** Whether the commit is reachable from the current HEAD (ancestor). */
-    onCurrentBranch?: boolean;
-}
-
-export interface GitStash {
-    hash: string;
-    baseHash: string;
-    untrackedFilesHash: string | null;
-    selector: string;
-    author: string;
-    email: string;
-    date: number;
-    message: string;
-}
-
-export interface GitRepoExtras {
-    authors: string[];
-    hasRemoteUrl: boolean;
-    remoteWebUrls: { name: string; url: string }[];
-}
-
-export interface GitRepoInfo {
-    branches: string[];
-    head: string | null;
-    remotes: string[];
-    stashes: GitStash[];
-    authors: string[];
-    hasRemoteUrl: boolean;
-    remoteWebUrls: { name: string; url: string }[];
-    error: string | null;
-}
-
-export interface GitCommitData {
-    commits: GitCommit[];
-    head: string | null;
-    tags: string[];
-    moreCommitsAvailable: boolean;
-    relPath?: string | null;
-    error: string | null;
-}
-
-export interface GitFileChange {
-    oldFilePath: string;
-    newFilePath: string;
-    type: string;
-    additions: number | null;
-    deletions: number | null;
-    oldRef?: string;
-    newRef?: string;
-}
-
-export interface GitCommitDetails {
-    hash: string;
-    parents: string[];
-    author: string;
-    authorEmail: string;
-    authorDate: number;
-    committer: string;
-    committerEmail: string;
-    committerDate: number;
-    body: string;
-    fileChanges: GitFileChange[];
-}
-
-export interface GitCommitDetailsData {
-    commitDetails: GitCommitDetails | null;
-    error: string | null;
-}
+export type GitCommit = Writable<Shared.GitCommit>;
+export type GitCommitData = Writable<Shared.GitCommitData>;
+export type GitCommitDetails = Writable<Shared.GitCommitDetails>;
+export type GitCommitRemote = Writable<Shared.GitCommitRemote>;
+export type GitCommitStash = Writable<Shared.GitCommitStash>;
+export type GitCommitTag = Writable<Shared.GitCommitTag>;
+export type GitFileChange = Writable<Shared.GitFileChange>;
+export type GitRepoExtras = Writable<Shared.GitRepoExtras>;
+export type GitRepoInfo = Writable<Shared.GitRepoInfo>;
+export type GitStash = Writable<Shared.GitStash>;
+export type { GitRemoteDetail } from '../../../gitHistory/types/repoConfig';
 
 export interface GitHistoryInitPayload {
     repos: string[];
@@ -103,10 +26,4 @@ export interface GitHistoryInitPayload {
     relPath?: string | null;
     fileHistorySplitLayout?: 'vertical' | 'horizontal';
     viewColumn?: number;
-}
-
-export interface GitRemoteDetail {
-    name: string;
-    url: string | null;
-    pushUrl: string | null;
 }

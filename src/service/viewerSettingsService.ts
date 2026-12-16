@@ -2,6 +2,7 @@ import { homedir } from 'os';
 import { join } from 'path';
 import * as vscode from 'vscode';
 import { broadcastToMarkdownWebviews } from '@/service/markdown/blockScroll';
+import { isWebUI } from '@/common/extensionHost';
 
 const CONFIG_FILE_NAME = '.vscode-office-viewer.json';
 const AI_PROMPTS_KEY = 'aiPrompts';
@@ -26,6 +27,11 @@ const serializeGlobalSettingsForFile = (globalSettings: Record<string, unknown>)
                 // keep original string
             }
         }
+    }
+    // Les clés d'API vivent dans SecretStorage : on les retire du fichier, en clair dans le dossier personnel.
+    const models = result[AI_MODELS_KEY];
+    if (Array.isArray(models)) {
+        result[AI_MODELS_KEY] = models.map(model => model && typeof model === 'object' ? { ...model, key: '' } : model);
     }
     return result;
 };
@@ -61,7 +67,7 @@ export class ViewerSettingsService {
     private static lastBroadcastJson = '';
 
     static getConfigUri(): vscode.Uri | undefined {
-        if (vscode.env.uiKind === vscode.UIKind.Web) {
+        if (isWebUI()) {
             return undefined;
         }
         const home = homedir();

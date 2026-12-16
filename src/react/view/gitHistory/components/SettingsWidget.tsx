@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GitPullDefaults, FileHistorySplitLayout } from '../util/gitHistoryState';
 import type { GitRemoteDetail } from '../types';
 import { getConfigs } from '../../../util/vscodeConfig';
-import { handler } from '../../../util/vscode';
+import { handler } from '../util/gitHistoryHandler';
 
 interface SettingsWidgetProps {
     open: boolean;

@@ -63,6 +63,7 @@ import {
     setOnViewerSettingsChange,
     ViewerSettingsExport,
 } from "./ts/util/globalLocalStorageSettings";
+import { migrateAIKeys, setAIKeyStore } from "./ts/util/aiKeyStore";
 import { exportExportSettings, ExportThemeSettings } from "./ts/util/exportThemeSettings";
 import { applyShortcuts } from "./ts/pro/shortcuts";
 import { flushPendingHistory } from "./ts/util/historyInputBuffer";
@@ -461,6 +462,7 @@ class Vditor {
     /** Import and apply global settings from the settings file */
     public applyViewerSettings(data: ViewerSettingsExport) {
         importViewerSettings(data);
+        migrateAIKeys();
         applyEditorSettings(this.vditor.element);
         const outlineWidth = getGlobalLocalStorageSetting<number>("outlineWidth");
         if (outlineWidth && this.vditor.outline?.element) {
@@ -610,6 +612,8 @@ class Vditor {
         this.vditor.ir = new IR(this.vditor);
         this.vditor.toolbar = new Toolbar(this.vditor);
         applyShortcuts(this.vditor, mergedOptions.shortcuts);
+
+        setAIKeyStore(mergedOptions.ai?.keyStore);
 
         if (typeof mergedOptions.onSettingsChange === "function") {
             setOnViewerSettingsChange((settings) => mergedOptions.onSettingsChange?.(settings));

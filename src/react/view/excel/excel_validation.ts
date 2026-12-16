@@ -1,4 +1,4 @@
-import type * as ExcelJS from '@cweijan/exceljs';
+import type * as ExcelJS from 'devextreme-exceljs-fork';
 import { expr2xy, xy2expr } from './x-spreadsheet/core/alphabet';
 
 export interface SpreadsheetValidationItem {

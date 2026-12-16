@@ -199,4 +199,15 @@ export default {
         commit: '提交',
         branch: '分支',
     },
+    parquet: {
+        schema: 'Schema',
+        rows: '列數',
+        columnsLabel: '欄數',
+        createdBy: '建立者',
+        loading: '正在載入 Parquet…',
+        totalRows: '共 {count} 列',
+        save: '儲存',
+        saveSuccess: 'Parquet 檔案已儲存',
+        unsaved: '有未儲存的變更',
+    },
 };

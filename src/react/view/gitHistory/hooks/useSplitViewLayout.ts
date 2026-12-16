@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { handler } from '../../../util/vscode';
+import { handler } from '../util/gitHistoryHandler';
 import { isSplitViewLayout } from '../util/splitViewLayout';
 
 export function useSplitViewLayout(initialViewColumn?: number): boolean {

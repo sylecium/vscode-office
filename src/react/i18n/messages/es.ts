@@ -199,4 +199,15 @@ export default {
         commit: 'commit',
         branch: 'rama',
     },
+    parquet: {
+        schema: 'Esquema',
+        rows: 'Filas',
+        columnsLabel: 'Columnas',
+        createdBy: 'Creado por',
+        loading: 'Cargando Parquet…',
+        totalRows: '{count} filas',
+        save: 'Guardar',
+        saveSuccess: 'Archivo Parquet guardado',
+        unsaved: 'Cambios sin guardar',
+    },
 };

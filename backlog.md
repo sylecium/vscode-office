@@ -13,7 +13,8 @@ La provenance, les écarts locaux et la marche à suivre de chaque composant son
 Reste à faire, hors outillage :
 
 - Vditor : l'option `inlineMath` de 4.0.1 attend une mise à jour de Lute (1.7.3 n'a pas `SetInlineMath`).
-- `@cweijan/exceljs` 5.0.3 : fork d'exceljs (amont 4.4.0), sources introuvables.
+- Éditeur Word : `@eigenpal/docx-editor-react` 1.9.0 est abandonné (successeur `@docx-editor.dev/react` 2.x, revue réservée à l'offre Pro). Voir UPSTREAM.md.
+- Essayer l'éditeur Excel (`devextreme-exceljs-fork`) et l'export PDF avec signets dans un VS Code.
 
 ## Décisions à prendre
 

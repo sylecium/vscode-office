@@ -1,4 +1,4 @@
-import type * as ExcelJS from '@cweijan/exceljs';
+import type * as ExcelJS from 'devextreme-exceljs-fork';
 import type { CellData, SheetData } from './x-spreadsheet/index';
 
 export type StoredSheetProtection = Record<string, unknown>;

@@ -1,4 +1,6 @@
 import { SimpleEventEmitter } from '../../common/simpleEventEmitter';
+import type { EmitArgs } from '../../common/messageTypes';
+import type { GitHistoryExtensionEvents, GitHistoryWebviewEvents } from '../types/messages';
 import { WebviewPanel } from 'vscode';
 
 export class PanelHandler {
@@ -7,20 +9,20 @@ export class PanelHandler {
         private readonly eventEmitter: SimpleEventEmitter
     ) { }
 
-    on(event: string, callback: (content: unknown) => void | Promise<void>): this {
-        if (event !== 'ready') {
-            const listeners = this.eventEmitter.listeners(event);
-            if (listeners.length >= 1) {
-                this.eventEmitter.removeListener(event, listeners[0] as (...args: unknown[]) => void);
-            }
-        }
+    on<K extends keyof GitHistoryExtensionEvents & string>(
+        event: K,
+        callback: (content: GitHistoryExtensionEvents[K]) => void | Promise<void>,
+    ): this {
         this.eventEmitter.on(event, async (content: unknown) => {
-            await callback(content);
+            await callback(content as GitHistoryExtensionEvents[K]);
         });
         return this;
     }
 
-    emit(event: string, content?: unknown): this {
+    emit<K extends keyof GitHistoryWebviewEvents & string>(
+        event: K,
+        ...[content]: EmitArgs<GitHistoryWebviewEvents, K>
+    ): this {
         this.panel.webview.postMessage({ type: event, content });
         return this;
     }

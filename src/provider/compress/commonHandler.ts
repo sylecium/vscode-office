@@ -47,7 +47,7 @@ interface SaveRequest {
     reject(error: Error): void;
 }
 
-export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOpen?: boolean; document?: OfficeDocument }) {
+export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOpen?: boolean; skipReload?: boolean; document?: OfficeDocument }) {
     const document = options?.document;
     let readOnly = false;
     let askingToReload = false;
@@ -103,7 +103,10 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
         events.on("init", () => {
             setDirty(uri, false);
             void send();
-        }).on("fileChange", () => { void reload(); })
+        })
+        if (!options?.skipReload) {
+            events.on("fileChange", () => { void reload(); })
+        }
     }
     const answerRequest = (content?: SaveContent, error?: Error) => {
         const pending = request;

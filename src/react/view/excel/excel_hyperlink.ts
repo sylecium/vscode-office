@@ -1,4 +1,4 @@
-import type * as ExcelJS from '@cweijan/exceljs';
+import type * as ExcelJS from 'devextreme-exceljs-fork';
 
 export interface SpreadsheetHyperlink {
     link: string;

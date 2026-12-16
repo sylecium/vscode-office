@@ -2,41 +2,40 @@ import * as vscode from 'vscode';
 import { SimpleEventEmitter } from "./simpleEventEmitter";
 import { WebviewPanel } from "vscode";
 import { Output } from "./Output";
+import type { EmitArgs, EventMap } from "./messageTypes";
 
-export class Handler {
+/**
+ * `In` décrit les événements reçus de la webview, `Out` ceux qui lui sont envoyés.
+ * Sans paramètres, tout nom d'événement et tout contenu sont acceptés.
+ */
+export class Handler<In extends EventMap = EventMap, Out extends EventMap = EventMap> {
 
     private isEnd: boolean;
     constructor(public panel: WebviewPanel, private eventEmitter: SimpleEventEmitter) { }
 
-    on(event: string, callback: (content: any) => any | Promise<any>): this {
-        if (event != 'init') {
-            const listens = this.eventEmitter.listeners(event)
-            if (listens.length >= 1) {
-                this.eventEmitter.removeListener(event, listens[0])
-            }
-        }
-        this.eventEmitter.on(event, async (content: any) => {
+    on<K extends keyof In & string>(event: K, callback: (content: In[K]) => any | Promise<any>): this {
+        this.eventEmitter.on(event, async (content: unknown) => {
             try {
-                await callback(content)
+                await callback(content as In[K])
             } catch (error) {
                 Output.debug(error)
                 const message = error instanceof Error ? error.message : String(error);
                 vscode.window.showErrorMessage(message);
                 if (event === 'save' || event === 'saveAs') {
-                    this.emit('saveError');
+                    (this as Handler).emit('saveError');
                 }
             }
         })
         return this;
     }
 
-    emit(event: string, content?: any) {
+    emit<K extends keyof Out & string>(event: K, ...[content]: EmitArgs<Out, K>) {
         if (this.isEnd) return this;
         this.panel.webview.postMessage({ type: event, content })
         return this;
     }
 
-    public static bind(panel: WebviewPanel, uri: vscode.Uri): Handler {
+    public static bind<In extends EventMap = EventMap, Out extends EventMap = EventMap>(panel: WebviewPanel, uri: vscode.Uri): Handler<In, Out> {
         const eventEmitter = new SimpleEventEmitter();
 
         const fileWatcher = Handler.createFileWatcher(uri);
@@ -49,7 +48,7 @@ export class Handler {
                 eventEmitter.emit("externalUpdate", e)
             }
         });
-        const handle = new Handler(panel, eventEmitter)
+        const handle = new Handler<In, Out>(panel, eventEmitter)
         panel.onDidDispose(() => {
             handle.isEnd = true;
             fileWatcher?.dispose()

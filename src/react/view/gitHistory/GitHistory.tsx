@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Alert, ConfigProvider, Spin } from 'antd';
-import { handler } from '../../util/vscode';
+import { handler } from './util/gitHistoryHandler';
 import { $t } from '../../i18n/i18nConfig';
 import ActionDialog from './components/ActionDialog';
 import RemoteFormDialog from './components/RemoteFormDialog';
 import { useGitActionPrompt } from './hooks/useGitActionPrompt';
+import { useCommitSelection } from './hooks/useCommitSelection';
+import { useCommitDetailsState } from './hooks/useCommitDetailsState';
+import { useFindState } from './hooks/useFindState';
+import { useRepoSettings } from './hooks/useRepoSettings';
+import { useToolbarPromptState } from './hooks/useToolbarPromptState';
 import { useSplitViewLayout } from './hooks/useSplitViewLayout';
-import type { PromptStep, GitActionRequest, PromptSubmitValue } from './util/gitActionPromptFlow';
+import type { GitActionRequest, PromptSubmitValue } from './util/gitActionPromptFlow';
 import { buildCheckoutStateUpdate } from './util/checkoutState';
 import Toolbar from './components/Toolbar';
 import FindWidget from './components/FindWidget';
@@ -36,7 +41,7 @@ import {
     type MenuPayloadMeta,
 } from './contextMenu/buildContextMenu';
 import { themeStyle, useGitHistoryTheme, GitHistoryColorModeProvider } from './theme/gitHistoryTheme';
-import { loadGitHistoryState, saveGitHistoryState, getPullDefaults, savePullDefaults, getFileHistorySplitLayout, saveFileHistorySplitLayout, getColorMode, saveColorMode, type GitPullDefaults, type FileHistorySplitLayout, type GitHistoryColorMode } from './util/gitHistoryState';
+import { loadGitHistoryState, saveGitHistoryState, getPullDefaults, saveFileHistorySplitLayout, getColorMode, saveColorMode, type GitHistoryColorMode } from './util/gitHistoryState';
 import { getRelativeRepoPath, repoDisplayName } from './util/repoPath';
 import {
     buildBatchActionMessage,
@@ -53,9 +58,10 @@ import {
 } from './util/commitSelection';
 import { getConfigs } from '../../util/vscodeConfig';
 import type {
-    GitCommit, GitCommitData, GitCommitDetails, GitCommitRemote, GitFileChange,
-    GitHistoryInitPayload, GitRepoInfo, GitRepoExtras, GitStash, GitRemoteDetail,
+    GitCommit, GitCommitData, GitCommitRemote, GitFileChange,
+    GitHistoryInitPayload, GitStash,
 } from './types';
+import type { GitActionPayload } from '../../../gitHistory/types/gitActions';
 import './gitHistory.css';
 import '@vscode/codicons/dist/codicon.css';
 
@@ -135,13 +141,7 @@ function GitHistoryView({
     const [commits, setCommits] = useState<GitCommit[]>([]);
     const [branchHead, setBranchHead] = useState<string | null>(null);
     const [commitHead, setCommitHead] = useState<string | null>(null);
-    const [selectedIndices, setSelectedIndices] = useState<Set<number>>(() => new Set());
-    const [focusIndex, setFocusIndex] = useState<number | null>(null);
-    const [detailAnchor, setDetailAnchor] = useState<PopupAnchor | null>(null);
     const [filterCurrentFile, setFilterCurrentFile] = useState(false);
-    const [commitDetails, setCommitDetails] = useState<GitCommitDetails | null>(null);
-    const [detailsLoading, setDetailsLoading] = useState(false);
-    const [detailsError, setDetailsError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [fetching, setFetching] = useState(false);
@@ -157,56 +157,45 @@ function GitHistoryView({
     const [filePath, setFilePath] = useState<string | null>(null);
     const [fileName, setFileName] = useState<string | null>(null);
     const [relPath, setRelPath] = useState<string | null>(null);
-    const [findOpen, setFindOpen] = useState(false);
-    const [findMatchIndex, setFindMatchIndex] = useState<number | null>(null);
-    const [settingsOpen, setSettingsOpen] = useState(false);
-    const [configRemotes, setConfigRemotes] = useState<GitRemoteDetail[]>([]);
-    const [configLoading, setConfigLoading] = useState(false);
-    const [pullDefaults, setPullDefaults] = useState<GitPullDefaults>(() =>
-        getPullDefaults(''),
-    );
-    const [fileHistorySplitLayout, setFileHistorySplitLayout] = useState<FileHistorySplitLayout>(() =>
-        getFileHistorySplitLayout(),
-    );
-    const [toolbarPrompt, setToolbarPrompt] = useState<PromptStep | null>(null);
-    const [toolbarPromptKind, setToolbarPromptKind] = useState<'push' | 'pull' | 'openRemote' | 'quickSyncConfirm' | 'quickSync' | null>(null);
-    const [toolbarPromptAnchor, setToolbarPromptAnchor] = useState<PopupAnchor | null>(null);
-    const [remoteForm, setRemoteForm] = useState<{ mode: 'add' | 'edit'; remote?: GitRemoteDetail } | null>(null);
-    const [remoteDeleteName, setRemoteDeleteName] = useState<string | null>(null);
     const [batchConfirm, setBatchConfirm] = useState<{ kind: 'cherryPick' | 'revert'; commits: GitCommit[] } | null>(null);
+    const {
+        selectedIndices, setSelectedIndices, focusIndex, setFocusIndex,
+        selectionAnchorRef, selectedIndicesRef, clearSelection,
+    } = useCommitSelection();
+    const {
+        detailAnchor, setDetailAnchor, commitDetails, setCommitDetails,
+        detailsLoading, setDetailsLoading, detailsError, setDetailsError,
+    } = useCommitDetailsState();
+    const { findOpen, setFindOpen, findMatchIndex, setFindMatchIndex, handleFindNavigate } = useFindState();
+    const {
+        settingsOpen, setSettingsOpen, settingsOpenRef, configRemotes, setConfigRemotes,
+        configLoading, setConfigLoading, pullDefaults, setPullDefaults,
+        fileHistorySplitLayout, setFileHistorySplitLayout, remoteForm, setRemoteForm,
+        remoteDeleteName, setRemoteDeleteName, handlePullDefaultsChange,
+        handleFileHistorySplitLayoutChange, handleRemoteAction, handleRemoteFormSubmit,
+        handleRemoteDeleteConfirm,
+    } = useRepoSettings(repo);
+    const {
+        toolbarPrompt, setToolbarPrompt, toolbarPromptKind, setToolbarPromptKind,
+        toolbarPromptAnchor, setToolbarPromptAnchor, closeToolbarPrompt,
+    } = useToolbarPromptState();
     const contentRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
-    const settingsOpenRef = useRef(settingsOpen);
     const { menu, showMenu, closeMenu } = useContextMenu();
     const menuContextRef = useRef<MenuContext | null>(null);
     const menuMetaRef = useRef<Record<string, MenuPayloadMeta>>({});
     const pendingOpenRemoteRepoRef = useRef<string | null>(null);
-    const selectionAnchorRef = useRef<number | null>(null);
-    const selectedIndicesRef = useRef(selectedIndices);
     const batchQueueRef = useRef<GitActionRequest[]>([]);
     const batchModeRef = useRef<'cherryPick' | 'revert' | null>(null);
     const pendingGitActionRef = useRef<GitActionRequest | null>(null);
-
-    useEffect(() => {
-        settingsOpenRef.current = settingsOpen;
-    }, [settingsOpen]);
-
-    useEffect(() => {
-        selectedIndicesRef.current = selectedIndices;
-    }, [selectedIndices]);
-
-    const clearSelection = useCallback(() => {
-        setSelectedIndices(new Set());
-        setFocusIndex(null);
-        selectionAnchorRef.current = null;
-    }, []);
 
     const executeGitAction = useCallback((action: GitActionRequest) => {
         pendingGitActionRef.current = action;
         setIsExecutingAction(true);
         setWarning(null);
-        handler.emit('gitAction', action);
+        // La chaîne de dialogues construit la charge utile dynamiquement : elle est validée côté extension.
+        handler.emit('gitAction', action as GitActionPayload);
     }, []);
 
     const {
@@ -267,7 +256,7 @@ function GitHistoryView({
             setDetailsLoading(false);
         }
         openContextMenu(event, buildCommitContextMenu(commit, menuContext));
-    }, [menuContext, openContextMenu]);
+    }, [menuContext, openContextMenu, selectedIndicesRef, selectionAnchorRef, setCommitDetails, setDetailAnchor, setDetailsError, setDetailsLoading, setFocusIndex, setSelectedIndices]);
 
     const handleRefContextMenu = useCallback((
         event: MouseEvent,
@@ -320,7 +309,7 @@ function GitHistoryView({
             ? formatCommitHashes(selected)
             : formatCommitMessages(selected);
         executeGitAction({ action: 'copyToClipboard', text });
-    }, [commits, executeGitAction]);
+    }, [commits, executeGitAction, selectedIndicesRef]);
 
     const requestBatchConfirm = useCallback((kind: 'cherryPick' | 'revert') => {
         const selected = kind === 'cherryPick'
@@ -330,7 +319,7 @@ function GitHistoryView({
             return;
         }
         setBatchConfirm({ kind, commits: selected });
-    }, [commits]);
+    }, [commits, selectedIndicesRef]);
 
     const runNextBatchAction = useCallback(() => {
         const next = batchQueueRef.current.shift();
@@ -345,7 +334,7 @@ function GitHistoryView({
         }
         pendingGitActionRef.current = next;
         setIsExecutingAction(true);
-        handler.emit('gitAction', next);
+        handler.emit('gitAction', next as GitActionPayload);
     }, [clearSelection]);
 
     const startBatchExecution = useCallback((kind: 'cherryPick' | 'revert', selected: GitCommit[]) => {
@@ -465,7 +454,7 @@ function GitHistoryView({
         setMoreAvailable(false);
         loadingMoreRef.current = false;
         resetMaxCommits();
-    }, [clearSelection, resetMaxCommits]);
+    }, [clearSelection, resetMaxCommits, setCommitDetails, setDetailAnchor, setDetailsError]);
 
     const closeCommitDetails = useCallback(() => {
         clearSelection();
@@ -473,7 +462,7 @@ function GitHistoryView({
         setCommitDetails(null);
         setDetailsError(null);
         setDetailsLoading(false);
-    }, [clearSelection]);
+    }, [clearSelection, setCommitDetails, setDetailAnchor, setDetailsError, setDetailsLoading]);
 
     const updateDetailAnchorFromRow = useCallback((index: number) => {
         requestAnimationFrame(() => {
@@ -484,7 +473,7 @@ function GitHistoryView({
                 setDetailAnchor({ x: window.innerWidth / 2, y: window.innerHeight / 3 });
             }
         });
-    }, []);
+    }, [setDetailAnchor]);
 
     const loadRepository = useCallback((
         targetRepo: string,
@@ -564,7 +553,7 @@ function GitHistoryView({
             hasParents: commit.parents.length > 0,
             stash: commit.stash,
         });
-    }, []);
+    }, [setCommitDetails, setDetailsError, setDetailsLoading]);
 
     const loadCommitsRef = useRef(loadCommits);
     const requestCommitDetailsRef = useRef(requestCommitDetails);
@@ -610,7 +599,7 @@ function GitHistoryView({
                 });
             }
         }
-    }, [updateDetailAnchorFromRow]);
+    }, [updateDetailAnchorFromRow, selectionAnchorRef, setFocusIndex, setSelectedIndices]);
 
     const handleRepoChangeRef = useRef<(newRepo: string) => void>(() => {});
 
@@ -677,7 +666,7 @@ function GitHistoryView({
         const initialRepo = embeddedInit ? applyInitPayload(embeddedInit) : null;
 
         handler
-            .on('repositoryLoaded', (payload: { repoInfo: GitRepoInfo; commitData: GitCommitData }) => {
+            .on('repositoryLoaded', (payload) => {
                 const info = payload.repoInfo;
                 if (info.error) {
                     setError(info.error);
@@ -704,29 +693,29 @@ function GitHistoryView({
                 }
                 applyCommitsData(payload.commitData);
             })
-            .on('repoExtras', (extras: GitRepoExtras) => {
+            .on('repoExtras', (extras) => {
                 setAuthors(extras.authors);
                 setHasRemoteUrl(extras.hasRemoteUrl);
                 setRemoteWebUrls(extras.remoteWebUrls);
             })
-            .on('commits', (data: GitCommitData) => {
+            .on('commits', (data) => {
                 applyCommitsData(data);
             })
-            .on('commitDetails', (data: { commitDetails: GitCommitDetails | null; error: string | null }) => {
+            .on('commitDetails', (data) => {
                 setDetailsLoading(false);
                 setCommitDetails(data.commitDetails);
                 setDetailsError(data.error);
             })
-            .on('refresh', (payload: { repos: string[] }) => {
+            .on('refresh', (payload) => {
                 setRepos(payload.repos);
                 if (repoRef.current) {
                     loadRepositoryRef.current(repoRef.current);
                 }
             })
-            .on('repos', (payload: { repos: string[] }) => {
+            .on('repos', (payload) => {
                 setRepos(payload.repos);
             })
-            .on('openRepo', (payload: { repo: string; repos?: string[] }) => {
+            .on('openRepo', (payload) => {
                 if (payload.repos) {
                     setRepos(payload.repos);
                 }
@@ -734,7 +723,7 @@ function GitHistoryView({
                     handleRepoChangeRef.current(payload.repo);
                 }
             })
-            .on('fetch', (payload: { error: string | null }) => {
+            .on('fetch', (payload) => {
                 setFetching(false);
                 if (payload.error) {
                     setError(payload.error);
@@ -744,7 +733,7 @@ function GitHistoryView({
                     loadRepositoryRef.current(repoRef.current);
                 }
             })
-            .on('pull', (payload: { error: string | null }) => {
+            .on('pull', (payload) => {
                 setPulling(false);
                 if (payload.error) {
                     setError(payload.error);
@@ -754,7 +743,7 @@ function GitHistoryView({
                     loadRepositoryRef.current(repoRef.current);
                 }
             })
-            .on('push', (payload: { error: string | null; cancelled?: boolean }) => {
+            .on('push', (payload) => {
                 setPushing(false);
                 if (payload.cancelled) {
                     return;
@@ -767,11 +756,11 @@ function GitHistoryView({
                     loadRepositoryRef.current(repoRef.current);
                 }
             })
-            .on('repoConfig', (payload: { remotes: GitRemoteDetail[] }) => {
+            .on('repoConfig', (payload) => {
                 setConfigRemotes(payload.remotes);
                 setConfigLoading(false);
             })
-            .on('remoteActionResult', (payload: { error: string | null; cancelled?: boolean; refresh?: boolean }) => {
+            .on('remoteActionResult', (payload) => {
                 if (payload.cancelled) return;
                 if (payload.error) {
                     setError(payload.error);
@@ -785,17 +774,17 @@ function GitHistoryView({
                     }
                 }
             })
-            .on('remoteWebUrls', (payload: { repo: string; remoteWebUrls: { name: string; url: string }[] }) => {
+            .on('remoteWebUrls', (payload) => {
                 if (pendingOpenRemoteRepoRef.current !== payload.repo) {
                     return;
                 }
                 pendingOpenRemoteRepoRef.current = null;
                 openRemoteForRepoRef.current(payload.repo, payload.remoteWebUrls);
             })
-            .on('error', (message: string) => {
+            .on('error', (message) => {
                 setError(message);
             })
-            .on('gitActionResult', (result: { error: string | null; warning: string | null; refresh: boolean }) => {
+            .on('gitActionResult', (result) => {
                 if (batchModeRef.current) {
                     pendingGitActionRef.current = null;
                     if (result.error) {
@@ -858,7 +847,7 @@ function GitHistoryView({
         if (initialRepo) {
             loadRepositoryRef.current(initialRepo);
         }
-    }, [applyCommitsData, clearCommitList, completeExecution, runNextBatchAction, syncRelPath]);
+    }, [applyCommitsData, clearCommitList, completeExecution, runNextBatchAction, syncRelPath, setCommitDetails, setConfigLoading, setConfigRemotes, setDetailsError, setDetailsLoading, setFileHistorySplitLayout, setPullDefaults, settingsOpenRef]);
 
     useEffect(() => {
         if (!repo) return;
@@ -892,7 +881,7 @@ function GitHistoryView({
         setPullDefaults(getPullDefaults(newRepo));
         clearCommitList();
         loadRepository(newRepo);
-    }, [clearCommitList, loadRepository, syncRelPath]);
+    }, [clearCommitList, loadRepository, syncRelPath, setPullDefaults]);
     useEffect(() => {
         handleRepoChangeRef.current = handleRepoChange;
     }, [handleRepoChange]);
@@ -1068,7 +1057,7 @@ function GitHistoryView({
         setToolbarPromptKind(null);
         setToolbarPromptAnchor(null);
         handler.emit('openRemote', { url: urls[0].url });
-    }, []);
+    }, [setToolbarPrompt, setToolbarPromptAnchor, setToolbarPromptKind]);
     useEffect(() => {
         openRemoteForRepoRef.current = openRemoteForRepo;
     }, [openRemoteForRepo]);
@@ -1099,14 +1088,6 @@ function GitHistoryView({
         if (!repo) return;
         setToolbarPromptAnchor(anchor);
         openRemoteForRepo(repo, remoteWebUrls);
-    };
-
-    const closeToolbarPrompt = (clearAnchor = true) => {
-        setToolbarPrompt(null);
-        setToolbarPromptKind(null);
-        if (clearAnchor) {
-            setToolbarPromptAnchor(null);
-        }
     };
 
     const handleToolbarPromptSubmit = (value: PromptSubmitValue) => {
@@ -1193,11 +1174,10 @@ function GitHistoryView({
         scrollToCommitIndex,
         updateDetailAnchorFromRow,
         requestCommitDetails,
+        selectionAnchorRef,
+        setFocusIndex,
+        setSelectedIndices,
     ]);
-
-    const handleFindNavigate = useCallback((index: number | null) => {
-        setFindMatchIndex(index);
-    }, []);
 
     const handleToggleFind = useCallback(() => {
         setFindOpen((open) => {
@@ -1208,7 +1188,7 @@ function GitHistoryView({
             return !open;
         });
         setSettingsOpen(false);
-    }, []);
+    }, [setFindMatchIndex, setFindOpen, setSettingsOpen]);
 
     const handleToggleFindRef = useRef(handleToggleFind);
     useEffect(() => {
@@ -1293,6 +1273,13 @@ function GitHistoryView({
         closeMenu,
         closeCommitDetails,
         clearSelection,
+        setCommitDetails,
+        setDetailAnchor,
+        setDetailsError,
+        setDetailsLoading,
+        setFindMatchIndex,
+        setFindOpen,
+        setSettingsOpen,
     ]);
 
     useEffect(() => {
@@ -1318,68 +1305,6 @@ function GitHistoryView({
             setPullDefaults(getPullDefaults(repo));
             handler.emit('loadRepoConfig', { repo });
         }
-    };
-
-    const handlePullDefaultsChange = (defaults: GitPullDefaults) => {
-        setPullDefaults(defaults);
-        if (repo) {
-            savePullDefaults(repo, defaults);
-        }
-    };
-
-    const handleFileHistorySplitLayoutChange = (layout: FileHistorySplitLayout) => {
-        setFileHistorySplitLayout(layout);
-        saveFileHistorySplitLayout(layout);
-        handler.emit('saveFileHistorySplitLayout', { layout });
-    };
-
-    const handleRemoteAction = (action: 'add' | 'edit' | 'delete', name?: string) => {
-        if (!repo) return;
-        if (action === 'add') {
-            setRemoteForm({ mode: 'add' });
-            return;
-        }
-        if (action === 'edit' && name) {
-            const remote = configRemotes.find((item) => item.name === name);
-            if (remote) {
-                setRemoteForm({ mode: 'edit', remote });
-            }
-            return;
-        }
-        if (action === 'delete' && name) {
-            setRemoteDeleteName(name);
-        }
-    };
-
-    const handleRemoteFormSubmit = (data: { name: string; url: string; pushUrl: string }) => {
-        if (!repo || !remoteForm) return;
-        if (remoteForm.mode === 'add') {
-            handler.emit('remoteAction', {
-                action: 'add',
-                repo,
-                name: data.name,
-                url: data.url,
-                pushUrl: data.pushUrl || undefined,
-            });
-        } else if (remoteForm.remote) {
-            handler.emit('remoteAction', {
-                action: 'edit',
-                repo,
-                name: remoteForm.remote.name,
-                newName: data.name,
-                url: data.url,
-                pushUrl: data.pushUrl || undefined,
-            });
-        }
-        setRemoteForm(null);
-        setConfigLoading(true);
-    };
-
-    const handleRemoteDeleteConfirm = () => {
-        if (!repo || !remoteDeleteName) return;
-        handler.emit('remoteAction', { action: 'delete', repo, name: remoteDeleteName });
-        setRemoteDeleteName(null);
-        setConfigLoading(true);
     };
 
     const handleSearch = () => {
