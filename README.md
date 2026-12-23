@@ -8,7 +8,7 @@ This is the [sylecium fork](https://github.com/sylecium/vscode-office) of [cweij
 
 Since 4.3.0, on top of the upstream viewer:
 
-- The Markdown editor opens faster, shows a preview while it loads, and highlights a Git diff by paragraph, list item, table row, or code block.
+- The Markdown editor opens faster, shows a preview while it loads, and shows a Git diff as two aligned sides with line numbers and highlighted words.
 - An opened document cannot run scripts. HTML preview does not write the file. Archive extraction cannot leave the destination folder.
 - Saving a spreadsheet keeps merged-cell text and cell notes.
 - The extension starts when you open a file or run a command, not with every window.

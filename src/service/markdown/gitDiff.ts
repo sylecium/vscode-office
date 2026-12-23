@@ -1,3 +1,4 @@
+import { basename } from 'path';
 import * as vscode from 'vscode';
 import { Handler } from '@/common/handler';
 import { DiffRole, diffRole } from './diffSides';
@@ -7,6 +8,8 @@ interface Side {
     handler: Handler;
     peer?: Side;
     role?: Promise<DiffRole>;
+    /** Last block positions sent by the webview, for a peer that loads later. */
+    layout?: unknown;
 }
 
 // The two sides of a diff are opened one after the other, in no reliable order.
@@ -45,8 +48,10 @@ const send = async (side: Side) => {
     if (!peer) return;
     side.handler.emit('gitDiff', {
         role: resolved,
+        fileName: basename(side.document.uri.path),
         own: side.document.getText(),
         other: peer.document.getText(),
+        peerLayout: peer.layout,
     });
 };
 
@@ -71,7 +76,14 @@ export function registerGitDiff(document: vscode.TextDocument, handler: Handler)
         waiting.set(key, side);
     }
 
-    handler.on('queryGitDiff', () => send(side));
+    handler.on('queryGitDiff', () => send(side))
+        .on('gitDiffLayout', layout => {
+            side.layout = layout;
+            side.peer?.handler.emit('gitDiffLayout', layout);
+        })
+        .on('gitDiffScroll', top => {
+            side.peer?.handler.emit('gitDiffScroll', top);
+        });
     const subscription = vscode.workspace.onDidChangeTextDocument(e => {
         if (e.document.uri.toString() === document.uri.toString() && e.contentChanges.length > 0) {
             void send(side);

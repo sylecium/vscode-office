@@ -1,5 +1,11 @@
 # Change log
 
+# Unreleased
+
+Features:
+
+- Markdown Git diffs look like a split code review: full-width red and green bands, source line numbers, highlighted words, and added and removed line counts. Both sides stay aligned and scroll together. The toolbar and the outline are hidden in a diff.
+
 # 4.4.2 2026-12-16
 
 Features:

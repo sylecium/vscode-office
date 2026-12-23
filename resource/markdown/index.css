@@ -273,3 +273,129 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
 .vditor-help-sponsor-text a:hover {
     text-decoration: underline;
 }
+
+
+/* One side of a Git diff: red for the old version, green for the new one, blue when the order is unknown. */
+body[data-git-diff] {
+    --diff-removed: #ff7b72;
+    --diff-added: #56c271;
+    --diff-color: #58a6ff;
+    --diff-gutter: 64px;
+}
+
+body[data-git-diff]:has(#vditor:not(.vditor--dark)) {
+    --diff-removed: #cf222e;
+    --diff-added: #1a7f37;
+    --diff-color: #0969da;
+}
+
+body[data-git-diff="original"] {
+    --diff-color: var(--diff-removed) !important;
+}
+
+body[data-git-diff="modified"] {
+    --diff-color: var(--diff-added) !important;
+}
+
+body[data-git-diff] :is(.vditor-toolbar, .vditor-outline, .vditor-block-handle) {
+    display: none !important;
+}
+
+body[data-git-diff] :is(.vditor-ir, .vditor-wysiwyg) {
+    max-width: none;
+}
+
+body[data-git-diff] :is(.vditor-ir, .vditor-wysiwyg) > .vditor-reset {
+    padding: 12px 24px 40px calc(var(--diff-gutter) + 24px) !important;
+}
+
+/* Not a padding: one taller than the editor would enlarge it instead of making it scroll. */
+body[data-git-diff] :is(.vditor-ir, .vditor-wysiwyg) > .vditor-reset::before {
+    content: "";
+    display: block;
+    height: var(--diff-lead, 0);
+}
+
+/* The heading level label would cover the line number. */
+body[data-git-diff] .vditor-reset > :is(h1, h2, h3, h4, h5, h6)::before {
+    display: none;
+}
+
+.git-diff-header {
+    display: flex;
+    flex-shrink: 0;
+    gap: 10px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border-color);
+    font: 600 13px/40px var(--vscode-font-family, sans-serif);
+    color: var(--front-color);
+}
+
+.git-diff-header > :first-child {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.git-diff-added,
+.git-diff-removed {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-weight: normal;
+}
+
+.git-diff-added {
+    color: var(--diff-added);
+}
+
+.git-diff-removed {
+    color: var(--diff-removed);
+}
+
+.git-diff-layer {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.git-diff-canvas > * {
+    position: absolute;
+    box-sizing: border-box;
+}
+
+.git-diff-row,
+.git-diff-filler {
+    left: 0;
+    right: 0;
+}
+
+.git-diff-row {
+    border-left: 4px solid var(--diff-color);
+    background:
+        linear-gradient(color-mix(in srgb, var(--diff-color) 10%, transparent) 0 0) 0 0 / calc(var(--diff-gutter) - 4px) 100% no-repeat,
+        color-mix(in srgb, var(--diff-color) 13%, transparent);
+}
+
+.git-diff-filler {
+    background: color-mix(in srgb, var(--front-color, gray) 4%, transparent);
+}
+
+.git-diff-number {
+    left: 0;
+    width: calc(var(--diff-gutter) - 12px);
+    color: var(--vscode-editorLineNumber-foreground, #858585);
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 13px;
+    text-align: right;
+}
+
+.git-diff-number--changed {
+    color: var(--diff-color);
+}
+
+.git-diff-word {
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--diff-color) 26%, transparent);
+}
